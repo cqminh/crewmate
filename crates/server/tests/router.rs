@@ -71,3 +71,21 @@ async fn serves_built_web_with_spa_fallback() {
 
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// Client TS gom kiểu theo `operationId`: 2 handler trùng tên (vd `list_chains` của org và admin)
+/// làm web nhận sai kiểu → mỗi thao tác phải có id riêng.
+#[test]
+fn openapi_operation_ids_are_unique() {
+    let doc: serde_json::Value = serde_json::from_str(&crewmate_server::openapi_json()).unwrap();
+    let mut seen = std::collections::HashMap::new();
+    for (path, item) in doc["paths"].as_object().unwrap() {
+        for (method, op) in item.as_object().unwrap() {
+            let Some(id) = op["operationId"].as_str() else {
+                continue;
+            };
+            if let Some(prev) = seen.insert(id.to_owned(), format!("{method} {path}")) {
+                panic!("operationId {id} trùng: {prev} và {method} {path}");
+            }
+        }
+    }
+}

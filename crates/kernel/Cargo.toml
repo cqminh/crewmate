@@ -5,6 +5,7 @@ edition.workspace = true
 publish = false
 
 [dependencies]
+aes-gcm = { version = "0.10.3", default-features = false, features = ["aes", "alloc"] }
 anyhow = "1.0.105"
 axum = "0.8.9"
 base64 = "0.22.1"

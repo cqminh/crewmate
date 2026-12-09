@@ -1,6 +1,7 @@
 //! Phần dùng chung cho mọi crate: cấu hình, DB, lỗi API, kiểu ID, bí mật, mã ngẫu nhiên,
 //! giới hạn tần suất, gửi email.
 
+pub mod cipher;
 pub mod config;
 pub mod crypto;
 pub mod db;

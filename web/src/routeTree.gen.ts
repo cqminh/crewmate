@@ -17,7 +17,13 @@ import { Route as ResetRouteImport } from './routes/reset'
 import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAccountRouteImport } from './routes/_app/account'
+import { Route as AppAdminRouteImport } from './routes/_app/admin'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
+import { Route as AppAdminIndexRouteImport } from './routes/_app/admin/index'
+import { Route as AppAdminAiRouteImport } from './routes/_app/admin/ai'
+import { Route as AppAdminAuditRouteImport } from './routes/_app/admin/audit'
+import { Route as AppAdminChainsRouteImport } from './routes/_app/admin/chains'
+import { Route as AppAdminUsersRouteImport } from './routes/_app/admin/users'
 import { Route as AppCChainIdRouteImport } from './routes/_app/c/$chainId'
 import { Route as AppChainsNewRouteImport } from './routes/_app/chains/new'
 import { Route as AppCChainIdIndexRouteImport } from './routes/_app/c/$chainId/index'
@@ -66,10 +72,40 @@ const AppAccountRoute = AppAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAdminRoute = AppAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => AppRoute,
+} as any)
 const InviteTokenRoute = InviteTokenRouteImport.update({
   id: '/invite/$token',
   path: '/invite/$token',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AppAdminIndexRoute = AppAdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminAiRoute = AppAdminAiRouteImport.update({
+  id: '/ai',
+  path: '/ai',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminAuditRoute = AppAdminAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminChainsRoute = AppAdminChainsRouteImport.update({
+  id: '/chains',
+  path: '/chains',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminUsersRoute = AppAdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AppAdminRoute,
 } as any)
 const AppCChainIdRoute = AppCChainIdRouteImport.update({
   id: '/c/$chainId',
@@ -120,9 +156,15 @@ export interface FileRoutesByFullPath {
   '/reset': typeof ResetRoute
   '/verify': typeof VerifyRoute
   '/account': typeof AppAccountRoute
+  '/admin': typeof AppAdminRouteWithChildren
   '/invite/$token': typeof InviteTokenRoute
+  '/admin/ai': typeof AppAdminAiRoute
+  '/admin/audit': typeof AppAdminAuditRoute
+  '/admin/chains': typeof AppAdminChainsRoute
+  '/admin/users': typeof AppAdminUsersRoute
   '/c/$chainId': typeof AppCChainIdRouteWithChildren
   '/chains/new': typeof AppChainsNewRoute
+  '/admin/': typeof AppAdminIndexRoute
   '/c/$chainId/$': typeof AppCChainIdSplatRoute
   '/c/$chainId/apps': typeof AppCChainIdAppsRoute
   '/c/$chainId/knowledge': typeof AppCChainIdKnowledgeRoute
@@ -139,7 +181,12 @@ export interface FileRoutesByTo {
   '/account': typeof AppAccountRoute
   '/invite/$token': typeof InviteTokenRoute
   '/': typeof AppIndexRoute
+  '/admin/ai': typeof AppAdminAiRoute
+  '/admin/audit': typeof AppAdminAuditRoute
+  '/admin/chains': typeof AppAdminChainsRoute
+  '/admin/users': typeof AppAdminUsersRoute
   '/chains/new': typeof AppChainsNewRoute
+  '/admin': typeof AppAdminIndexRoute
   '/c/$chainId/$': typeof AppCChainIdSplatRoute
   '/c/$chainId/apps': typeof AppCChainIdAppsRoute
   '/c/$chainId/knowledge': typeof AppCChainIdKnowledgeRoute
@@ -156,10 +203,16 @@ export interface FileRoutesById {
   '/reset': typeof ResetRoute
   '/verify': typeof VerifyRoute
   '/_app/account': typeof AppAccountRoute
+  '/_app/admin': typeof AppAdminRouteWithChildren
   '/invite/$token': typeof InviteTokenRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/admin/ai': typeof AppAdminAiRoute
+  '/_app/admin/audit': typeof AppAdminAuditRoute
+  '/_app/admin/chains': typeof AppAdminChainsRoute
+  '/_app/admin/users': typeof AppAdminUsersRoute
   '/_app/c/$chainId': typeof AppCChainIdRouteWithChildren
   '/_app/chains/new': typeof AppChainsNewRoute
+  '/_app/admin/': typeof AppAdminIndexRoute
   '/_app/c/$chainId/$': typeof AppCChainIdSplatRoute
   '/_app/c/$chainId/apps': typeof AppCChainIdAppsRoute
   '/_app/c/$chainId/knowledge': typeof AppCChainIdKnowledgeRoute
@@ -177,9 +230,15 @@ export interface FileRouteTypes {
     | '/reset'
     | '/verify'
     | '/account'
+    | '/admin'
     | '/invite/$token'
+    | '/admin/ai'
+    | '/admin/audit'
+    | '/admin/chains'
+    | '/admin/users'
     | '/c/$chainId'
     | '/chains/new'
+    | '/admin/'
     | '/c/$chainId/$'
     | '/c/$chainId/apps'
     | '/c/$chainId/knowledge'
@@ -196,7 +255,12 @@ export interface FileRouteTypes {
     | '/account'
     | '/invite/$token'
     | '/'
+    | '/admin/ai'
+    | '/admin/audit'
+    | '/admin/chains'
+    | '/admin/users'
     | '/chains/new'
+    | '/admin'
     | '/c/$chainId/$'
     | '/c/$chainId/apps'
     | '/c/$chainId/knowledge'
@@ -212,10 +276,16 @@ export interface FileRouteTypes {
     | '/reset'
     | '/verify'
     | '/_app/account'
+    | '/_app/admin'
     | '/invite/$token'
     | '/_app/'
+    | '/_app/admin/ai'
+    | '/_app/admin/audit'
+    | '/_app/admin/chains'
+    | '/_app/admin/users'
     | '/_app/c/$chainId'
     | '/_app/chains/new'
+    | '/_app/admin/'
     | '/_app/c/$chainId/$'
     | '/_app/c/$chainId/apps'
     | '/_app/c/$chainId/knowledge'
@@ -292,12 +362,54 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/admin': {
+      id: '/_app/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AppAdminRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/invite/$token': {
       id: '/invite/$token'
       path: '/invite/$token'
       fullPath: '/invite/$token'
       preLoaderRoute: typeof InviteTokenRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_app/admin/': {
+      id: '/_app/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AppAdminIndexRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
+    '/_app/admin/ai': {
+      id: '/_app/admin/ai'
+      path: '/ai'
+      fullPath: '/admin/ai'
+      preLoaderRoute: typeof AppAdminAiRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
+    '/_app/admin/audit': {
+      id: '/_app/admin/audit'
+      path: '/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof AppAdminAuditRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
+    '/_app/admin/chains': {
+      id: '/_app/admin/chains'
+      path: '/chains'
+      fullPath: '/admin/chains'
+      preLoaderRoute: typeof AppAdminChainsRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
+    '/_app/admin/users': {
+      id: '/_app/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AppAdminUsersRouteImport
+      parentRoute: typeof AppAdminRoute
     }
     '/_app/c/$chainId': {
       id: '/_app/c/$chainId'
@@ -358,6 +470,26 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AppAdminRouteChildren {
+  AppAdminAiRoute: typeof AppAdminAiRoute
+  AppAdminAuditRoute: typeof AppAdminAuditRoute
+  AppAdminChainsRoute: typeof AppAdminChainsRoute
+  AppAdminUsersRoute: typeof AppAdminUsersRoute
+  AppAdminIndexRoute: typeof AppAdminIndexRoute
+}
+
+const AppAdminRouteChildren: AppAdminRouteChildren = {
+  AppAdminAiRoute: AppAdminAiRoute,
+  AppAdminAuditRoute: AppAdminAuditRoute,
+  AppAdminChainsRoute: AppAdminChainsRoute,
+  AppAdminUsersRoute: AppAdminUsersRoute,
+  AppAdminIndexRoute: AppAdminIndexRoute,
+}
+
+const AppAdminRouteWithChildren = AppAdminRoute._addFileChildren(
+  AppAdminRouteChildren,
+)
+
 interface AppCChainIdRouteChildren {
   AppCChainIdSplatRoute: typeof AppCChainIdSplatRoute
   AppCChainIdAppsRoute: typeof AppCChainIdAppsRoute
@@ -382,6 +514,7 @@ const AppCChainIdRouteWithChildren = AppCChainIdRoute._addFileChildren(
 
 interface AppRouteChildren {
   AppAccountRoute: typeof AppAccountRoute
+  AppAdminRoute: typeof AppAdminRouteWithChildren
   AppIndexRoute: typeof AppIndexRoute
   AppCChainIdRoute: typeof AppCChainIdRouteWithChildren
   AppChainsNewRoute: typeof AppChainsNewRoute
@@ -389,6 +522,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppAccountRoute: AppAccountRoute,
+  AppAdminRoute: AppAdminRouteWithChildren,
   AppIndexRoute: AppIndexRoute,
   AppCChainIdRoute: AppCChainIdRouteWithChildren,
   AppChainsNewRoute: AppChainsNewRoute,

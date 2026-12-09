@@ -22,6 +22,14 @@ pub use guard::{Access, ApiRouter, CHAIN_PREFIX, RouteInfo, resolve_principal};
 pub use handlers::{MeResponse, MessageResponse, SessionView, UserView, normalize_email};
 pub use session::CookieSettings;
 
+/// Huỷ mọi phiên của user (vd admin khoá tài khoản): có tác dụng ở request tiếp theo.
+pub async fn revoke_all_sessions<'e>(
+    db: impl sqlx::PgExecutor<'e>,
+    user_id: UserId,
+) -> sqlx::Result<u64> {
+    session::revoke_all(db, user_id, None).await
+}
+
 pub static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]

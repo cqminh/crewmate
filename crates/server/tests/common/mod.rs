@@ -21,17 +21,36 @@ pub const HOST: &str = "localhost:5173";
 pub const CODE: &str = "123456";
 pub const PASSWORD: &str = "hoa-hong-do-2026";
 
+/// Khoá mã hoá của test (32 byte toàn số 7).
+pub const TEST_KEYS: &str = "1:BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=";
+
 pub async fn app(pool: PgPool) -> Router {
+    build_router(state(pool, true).await)
+}
+
+/// State của app trên DB test; `with_keys` = có `TOKEN_ENCRYPTION_KEYS`.
+pub async fn state(pool: PgPool, with_keys: bool) -> AppState {
     migrate(&pool).await.unwrap();
     let config = Config::from_lookup(|k| match k {
         "DATABASE_URL" => Some("postgres://khong-dung".into()),
         "DEV_EMAIL_CODE" => Some(CODE.into()),
+        "TOKEN_ENCRYPTION_KEYS" if with_keys => Some(TEST_KEYS.into()),
         _ => None,
     })
     .unwrap();
     let mailer = Arc::new(Mailer::from_config(&config));
     let identity = Identity::new(pool.clone(), &config, mailer);
-    build_router(AppState::new(pool, config, identity))
+    AppState::new(pool, config, identity)
+}
+
+/// Đăng ký + cấp quyền admin (như lệnh CLI) → trình duyệt của admin.
+pub async fn admin_browser(app: &Router, pool: &PgPool, email: &str) -> Browser {
+    let mut b = Browser::new(app);
+    b.signup(email).await;
+    crewmate_admin::cli::set_admin(pool, email, true)
+        .await
+        .unwrap();
+    b
 }
 
 /// 1 trình duyệt: tự gửi Origin/Host như trình duyệt thật, giữ cookie phiên.
@@ -112,6 +131,10 @@ impl Browser {
 
     pub async fn patch(&mut self, path: &str, body: Value) -> Res {
         self.call(Method::PATCH, path, Some(body)).await
+    }
+
+    pub async fn put(&mut self, path: &str, body: Value) -> Res {
+        self.call(Method::PUT, path, Some(body)).await
     }
 
     pub async fn delete(&mut self, path: &str) -> Res {

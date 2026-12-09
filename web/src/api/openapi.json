@@ -9,6 +9,501 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/admin/ai": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Cấu hình AI chung (admin).",
+        "operationId": "get_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSettingsView"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Sửa cấu hình AI chung (admin, cần xác nhận lại mật khẩu). Ghi nhật ký admin (không ghi key).",
+        "operationId": "update_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiSettingsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSettingsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`encryption_unavailable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/ai/test": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Thử kết nối bằng cấu hình đã lưu (kể cả khi công tắc tổng đang tắt). Không tính vào lượng dùng.",
+        "operationId": "test_connection",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiTestResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/audit": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Nhật ký thao tác admin, mới nhất trước. `q` tìm theo mã hành động (vd `user.lock`).",
+        "operationId": "admin_list_audit",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Tìm theo email / tên.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Trang, từ 1.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAuditPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/chains": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Danh sách chuỗi (mới nhất trước), tìm theo tên chuỗi / email chủ.",
+        "operationId": "admin_list_chains",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Tìm theo email / tên.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Trang, từ 1.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminChainPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/chains/{chain_id}/lock": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Khoá chuỗi: không ai vào được (423), agent dừng; dữ liệu giữ nguyên.",
+        "operationId": "admin_lock_chain",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "403": {
+            "description": "`reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/chains/{chain_id}/unlock": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Mở khoá chuỗi.",
+        "operationId": "admin_unlock_chain",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "403": {
+            "description": "`reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/users": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Danh sách người dùng (mới nhất trước), tìm theo email / tên.",
+        "operationId": "admin_list_users",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Tìm theo email / tên.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Trang, từ 1.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/users/{user_id}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Chi tiết người dùng + các chuỗi của họ (tên, vai). Không có nội dung của chuỗi.",
+        "operationId": "admin_get_user",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UserId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/users/{user_id}/lock": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Khoá người dùng: huỷ mọi phiên ngay, không đăng nhập được nữa. Chuỗi họ làm chủ vẫn chạy.\nKhông khoá được chính mình / admin khác (thu quyền admin bằng CLI trước) → 409.",
+        "operationId": "admin_lock_user",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UserId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "403": {
+            "description": "`reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/users/{user_id}/unlock": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Mở khoá người dùng.",
+        "operationId": "admin_unlock_user",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UserId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "403": {
+            "description": "`reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/apps": {
       "get": {
         "tags": [
@@ -958,6 +1453,83 @@
             }
           },
           "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/audit": {
+      "get": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Nhật ký thao tác trong chuỗi, mới nhất trước (chỉ chủ chuỗi).",
+        "operationId": "list_chain_audit",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Lấy các dòng cũ hơn dòng này.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Số dòng, mặc định 50, tối đa 100.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChainAuditPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
             "content": {
               "application/json": {
                 "schema": {
@@ -2895,6 +3467,72 @@
         }
       }
     },
+    "/api/chains/{chain_id}/usage": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Lượng dùng AI của chuỗi theo tháng / agent / chi nhánh (chỉ chủ chuỗi).",
+        "operationId": "chain_usage",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "description": "`YYYY-MM`; bỏ trống = tháng này (giờ VN).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChainUsageReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
@@ -3235,6 +3873,431 @@
           }
         }
       },
+      "AdminAuditEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "actor_kind",
+          "action",
+          "changes",
+          "created_at"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "Vd `admin.user.lock`, `admin.ai.update`."
+          },
+          "actor_email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "actor_kind": {
+            "type": "string",
+            "description": "`admin` | `system` (lệnh CLI)."
+          },
+          "actor_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "changes": {},
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ip": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "target_label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Email người dùng / tên chuỗi bị tác động."
+          },
+          "target_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AdminAuditPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "page"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminAuditEntry"
+            }
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        }
+      },
+      "AdminChainPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "page"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminChainView"
+            }
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        }
+      },
+      "AdminChainView": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "owner_user_id",
+          "owner_name",
+          "owner_email",
+          "niche_name",
+          "branch_count",
+          "member_count",
+          "agent_count",
+          "apps",
+          "ai_calls_this_month",
+          "ai_replies_this_month",
+          "ai_tokens_this_month",
+          "status",
+          "created_at"
+        ],
+        "properties": {
+          "agent_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ai_calls_this_month": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Lượng dùng AI tháng này (giờ VN)."
+          },
+          "ai_replies_this_month": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ai_tokens_this_month": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "apps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Tên các app nghiệp vụ đang bật (app lõi luôn bật, không liệt kê)."
+          },
+          "branch_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Chi nhánh đang mở."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ChainId"
+          },
+          "member_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Thành viên người đang hoạt động (gồm chủ)."
+          },
+          "name": {
+            "type": "string"
+          },
+          "niche_name": {
+            "type": "string"
+          },
+          "owner_email": {
+            "type": "string"
+          },
+          "owner_name": {
+            "type": "string"
+          },
+          "owner_user_id": {
+            "$ref": "#/components/schemas/UserId"
+          },
+          "status": {
+            "type": "string",
+            "description": "`active` | `locked`."
+          }
+        }
+      },
+      "AdminUserDetail": {
+        "type": "object",
+        "required": [
+          "user",
+          "chains"
+        ],
+        "properties": {
+          "chains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserChainView"
+            }
+          },
+          "user": {
+            "$ref": "#/components/schemas/AdminUserView"
+          }
+        }
+      },
+      "AdminUserPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "page"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminUserView"
+            }
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        }
+      },
+      "AdminUserView": {
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "name",
+          "system_role",
+          "status",
+          "email_verified",
+          "created_at",
+          "owned_chains",
+          "joined_chains"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "email": {
+            "type": "string"
+          },
+          "email_verified": {
+            "type": "boolean"
+          },
+          "id": {
+            "$ref": "#/components/schemas/UserId"
+          },
+          "joined_chains": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Số chuỗi tham gia (không phải chủ)."
+          },
+          "last_login_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owned_chains": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Số chuỗi làm chủ."
+          },
+          "status": {
+            "type": "string",
+            "description": "`active` | `locked`."
+          },
+          "system_role": {
+            "type": "string",
+            "description": "`admin` | `user`."
+          }
+        }
+      },
+      "AiSettingsInput": {
+        "type": "object",
+        "description": "Sửa cấu hình AI chung. `api_key` bỏ trống = giữ key cũ; `clear_key` = xoá key đã lưu.",
+        "required": [
+          "provider",
+          "base_url",
+          "model",
+          "base_prompt",
+          "enabled"
+        ],
+        "properties": {
+          "api_key": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SecretString"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "base_prompt": {
+            "type": "string"
+          },
+          "base_url": {
+            "type": "string"
+          },
+          "clear_key": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "model": {
+            "type": "string"
+          },
+          "monthly_limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
+          }
+        }
+      },
+      "AiSettingsView": {
+        "type": "object",
+        "description": "Cấu hình AI chung. Không bao giờ có key, chỉ 4 ký tự cuối.",
+        "required": [
+          "provider",
+          "base_url",
+          "model",
+          "has_key",
+          "base_prompt",
+          "enabled",
+          "calls_this_month",
+          "encryption_ready",
+          "updated_at"
+        ],
+        "properties": {
+          "base_prompt": {
+            "type": "string"
+          },
+          "base_url": {
+            "type": "string"
+          },
+          "calls_this_month": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Số lượt gọi LLM tháng này (giờ VN), cả hệ thống."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "encryption_ready": {
+            "type": "boolean",
+            "description": "Server có khoá mã hoá (`TOKEN_ENCRYPTION_KEYS`) → lưu key được."
+          },
+          "has_key": {
+            "type": "boolean"
+          },
+          "key_hint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "4 ký tự cuối của key."
+          },
+          "model": {
+            "type": "string"
+          },
+          "monthly_limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Hạn mức số lượt gọi LLM / tháng của cả hệ thống; trống = không giới hạn."
+          },
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_by_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AiTestResult": {
+        "type": "object",
+        "required": [
+          "ok",
+          "latency_ms"
+        ],
+        "properties": {
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "latency_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "reply": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Câu LLM trả lời (đã cắt ngắn)."
+          }
+        }
+      },
       "AppManifest": {
         "type": "object",
         "required": [
@@ -3432,6 +4495,77 @@
           }
         }
       },
+      "ChainAuditEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "actor_kind",
+          "action",
+          "changes",
+          "created_at"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "Vd `app.install`, `knowledge.doc.update`, `admin.chain.lock`."
+          },
+          "actor_kind": {
+            "type": "string",
+            "description": "`user` | `member` | `admin` | `system`."
+          },
+          "actor_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Tên thành viên / người dùng; admin hệ thống không hiện tên."
+          },
+          "changes": {},
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "target_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "target_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ChainAuditPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChainAuditEntry"
+            }
+          },
+          "next_before": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Truyền vào `before` để lấy trang tiếp; trống = hết."
+          }
+        }
+      },
       "ChainDetail": {
         "type": "object",
         "required": [
@@ -3521,6 +4655,38 @@
           },
           "status": {
             "$ref": "#/components/schemas/ChainStatus"
+          }
+        }
+      },
+      "ChainUsageReport": {
+        "type": "object",
+        "required": [
+          "month",
+          "totals",
+          "months",
+          "rows"
+        ],
+        "properties": {
+          "month": {
+            "type": "string",
+            "description": "Tháng đang xem, `YYYY-MM`."
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthUsage"
+            },
+            "description": "12 tháng gần nhất có dữ liệu, mới nhất trước."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageBreakdown"
+            },
+            "description": "Chi tiết tháng đang xem theo agent × chi nhánh, nhiều lượt gọi trước."
+          },
+          "totals": {
+            "$ref": "#/components/schemas/UsageTotals"
           }
         }
       },
@@ -4129,6 +5295,22 @@
           }
         }
       },
+      "MonthUsage": {
+        "type": "object",
+        "required": [
+          "month",
+          "totals"
+        ],
+        "properties": {
+          "month": {
+            "type": "string",
+            "description": "`YYYY-MM`."
+          },
+          "totals": {
+            "$ref": "#/components/schemas/UsageTotals"
+          }
+        }
+      },
       "MyMembership": {
         "type": "object",
         "description": "Quyền của tôi trong chuỗi.",
@@ -4196,6 +5378,29 @@
           }
         }
       },
+      "PageInfo": {
+        "type": "object",
+        "description": "Phân trang chung.",
+        "required": [
+          "page",
+          "page_size",
+          "total"
+        ],
+        "properties": {
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "Permission": {
         "type": "object",
         "description": "Quyền trên 1 menu.",
@@ -4211,6 +5416,12 @@
             "type": "string"
           }
         }
+      },
+      "Provider": {
+        "type": "string",
+        "enum": [
+          "ollama"
+        ]
       },
       "ReauthInput": {
         "type": "object",
@@ -4484,6 +5695,110 @@
           }
         }
       },
+      "UsageBreakdown": {
+        "type": "object",
+        "description": "Lượng dùng của 1 agent / chi nhánh trong tháng.",
+        "required": [
+          "totals"
+        ],
+        "properties": {
+          "agent_member_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MemberId",
+                "description": "Trống = không gắn agent (vd Chạy thử)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agent_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "branch_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BranchId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "branch_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "totals": {
+            "$ref": "#/components/schemas/UsageTotals"
+          }
+        }
+      },
+      "UsageTotals": {
+        "type": "object",
+        "required": [
+          "replies",
+          "calls",
+          "tokens_in",
+          "tokens_out"
+        ],
+        "properties": {
+          "calls": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Số lượt gọi LLM."
+          },
+          "replies": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Số câu trả lời đã gửi."
+          },
+          "tokens_in": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tokens_out": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "UserChainView": {
+        "type": "object",
+        "description": "1 chuỗi người dùng làm chủ / tham gia.",
+        "required": [
+          "chain_id",
+          "chain_name",
+          "is_owner",
+          "member_status",
+          "chain_status"
+        ],
+        "properties": {
+          "chain_id": {
+            "$ref": "#/components/schemas/ChainId"
+          },
+          "chain_name": {
+            "type": "string"
+          },
+          "chain_status": {
+            "type": "string",
+            "description": "`active` | `locked`."
+          },
+          "is_owner": {
+            "type": "boolean"
+          },
+          "member_status": {
+            "type": "string",
+            "description": "Trạng thái thành viên: `active` | `removed`."
+          }
+        }
+      },
       "UserId": {
         "type": "string",
         "format": "uuid",
@@ -4546,6 +5861,14 @@
     {
       "name": "knowledge",
       "description": "Tri thức: thư mục, tài liệu, tìm kiếm"
+    },
+    {
+      "name": "ai",
+      "description": "AI chung, lượng dùng AI"
+    },
+    {
+      "name": "admin",
+      "description": "Quản trị hệ thống"
     }
   ]
 }

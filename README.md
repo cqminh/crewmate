@@ -27,6 +27,10 @@ Không có key và không đặt `DEV_EMAIL_CODE` → nội dung email (kèm mã
 | `npm run gen:api` | Sinh lại client TS (`web/src/api/schema.d.ts`) từ OpenAPI của server — chạy sau khi đổi API |
 | `npm run build` | Build web (`web/dist`) + binary release; chạy binary là có cả web lẫn API |
 | `npm run db:up` / `db:down` / `db:psql` | Bật / tắt / mở psql Postgres dev |
+| `npm run admin -- grant <email>` / `revoke <email>` | Cấp / thu quyền admin hệ thống (tài khoản phải đã xác minh email). Không có cách nào khác để thành admin. Production: `crewmate-server admin grant <email>` |
+
+## Khoá mã hoá
+Key / token của bên ngoài (key AI, sau này key kết nối…) lưu DB đã mã hoá bằng `TOKEN_ENCRYPTION_KEYS` trong `.env` (`npm run dev` tự sinh khi tạo `.env` lần đầu). Production bắt buộc có, giữ ở nơi an toàn: **mất khoá = mất mọi key đã lưu**. Xoay khoá: thêm khoá mới lên đầu danh sách (`2:…,1:…`), giữ khoá cũ để đọc dữ liệu cũ.
 
 ## Cấu trúc
 ```
@@ -34,7 +38,12 @@ crates/
   kernel/    cấu hình, DB + migration, lỗi API, kiểu ID, bí mật, mã ngẫu nhiên, giới hạn tần suất, gửi email (Resend)
   audit/     nhật ký thao tác
   identity/  tài khoản, đăng ký / đăng nhập bằng mã email, phiên, mức bảo vệ route (ApiRouter + Access)
-  org/       chuỗi, chi nhánh, thành viên, quyền chi nhánh × menu (ChainCtx), vai mẫu
+  org/       chuỗi, chi nhánh, thành viên, quyền chi nhánh × menu (ChainCtx), vai mẫu, cài / tắt app, nhật ký chuỗi
+  apps/      hợp đồng app (manifest, menu, ngách), danh mục app
+  commerce/  app bán hàng (Sản phẩm, Đơn hàng) — hiện mới có manifest
+  knowledge/ tri thức: thư mục, tài liệu, tìm kiếm không dấu
+  ai/        AI chung (provider / model / key mã hoá / prompt nền / hạn mức), LlmClient, AiProvider::acquire, đếm lượng dùng
+  admin/     API quản trị: người dùng, chuỗi, nhật ký admin; lệnh CLI cấp quyền admin
   server/    ghép thành 1 binary: router /api, middleware bảo mật (Origin, header, IP), OpenAPI, phục vụ web/dist
 web/         React + Vite + TanStack Router/Query + shadcn/ui
 scripts/     dev.mjs (chạy dev bằng 1 lệnh)

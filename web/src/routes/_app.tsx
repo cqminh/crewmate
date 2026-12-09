@@ -35,6 +35,15 @@ function AppLayout() {
             Crewmate
           </Link>
           <div className="ml-auto flex items-center gap-2">
+            {me?.system_role === "admin" && (
+              <Link
+                to="/admin"
+                className="text-sm text-muted-foreground hover:text-foreground"
+                activeProps={{ className: "text-foreground" }}
+              >
+                Quản trị
+              </Link>
+            )}
             <Link
               to="/account"
               className="text-sm text-muted-foreground hover:text-foreground"

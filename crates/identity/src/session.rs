@@ -12,6 +12,9 @@ use crate::{CurrentUser, SystemRole};
 pub const IDLE_DAYS: i32 = 7;
 /// Tối đa 30 ngày kể từ lúc đăng nhập.
 pub const ABSOLUTE_DAYS: i32 = 30;
+/// Phiên của admin hệ thống ngắn hơn: không hoạt động 30 phút / tối đa 12 giờ.
+pub const ADMIN_IDLE_MINUTES: i32 = 30;
+pub const ADMIN_ABSOLUTE_HOURS: i32 = 12;
 
 #[derive(Debug, Clone)]
 pub struct CookieSettings {
@@ -108,6 +111,7 @@ struct SessionRow {
 }
 
 /// Tìm người dùng của token. Hết hạn / không hoạt động quá lâu / user bị khoá → `None`.
+/// Admin hệ thống dùng hạn ngắn hơn ([`ADMIN_IDLE_MINUTES`], [`ADMIN_ABSOLUTE_HOURS`]).
 pub async fn lookup(db: &PgPool, token: &str) -> sqlx::Result<Option<CurrentUser>> {
     let row: Option<SessionRow> = sqlx::query_as(
         "SELECT s.id, s.user_id, s.last_seen_at, s.reauth_at, u.email, u.name, u.system_role
@@ -115,10 +119,15 @@ pub async fn lookup(db: &PgPool, token: &str) -> sqlx::Result<Option<CurrentUser
          WHERE s.token_hash = $1
            AND s.expires_at > now()
            AND s.last_seen_at > now() - make_interval(days => $2)
-           AND u.status = 'active'",
+           AND u.status = 'active'
+           AND (u.system_role <> 'admin'
+                OR (s.last_seen_at > now() - make_interval(mins => $3)
+                    AND s.created_at > now() - make_interval(hours => $4)))",
     )
     .bind(token_hash(token))
     .bind(IDLE_DAYS)
+    .bind(ADMIN_IDLE_MINUTES)
+    .bind(ADMIN_ABSOLUTE_HOURS)
     .fetch_optional(db)
     .await?;
     let Some(row) = row else { return Ok(None) };

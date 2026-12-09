@@ -1,8 +1,8 @@
-use std::{env, net::SocketAddr, path::PathBuf};
+use std::{env, net::SocketAddr, path::PathBuf, sync::Arc};
 
 use anyhow::{Context, bail};
 
-use crate::secret::SecretString;
+use crate::{cipher::Cipher, secret::SecretString};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppEnv {
@@ -31,6 +31,9 @@ pub struct Config {
     /// Server đứng sau reverse proxy (Caddy…) → lấy IP người dùng từ `X-Forwarded-For`.
     /// Chỉ bật khi proxy ghi đè header này, nếu không người gọi tự khai được IP giả.
     pub trust_proxy: bool,
+    /// Khoá mã hoá key / token lưu DB (`TOKEN_ENCRYPTION_KEYS`). Bắt buộc khi production; dev thiếu thì
+    /// các chức năng lưu key báo lỗi `encryption_unavailable`.
+    pub cipher: Option<Arc<Cipher>>,
 }
 
 impl Config {
@@ -71,6 +74,10 @@ impl Config {
         };
         let trust_proxy = flag("TRUST_PROXY")?;
         let dev_weak_passwords = flag("DEV_WEAK_PASSWORDS")?;
+        let cipher = get("TOKEN_ENCRYPTION_KEYS")
+            .map(|spec| Cipher::parse(&spec).context("TOKEN_ENCRYPTION_KEYS không hợp lệ"))
+            .transpose()?
+            .map(Arc::new);
         if let Some(code) = &dev_email_code
             && !(code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit()))
         {
@@ -93,6 +100,9 @@ impl Config {
             if resend_api_key.is_none() || mail_from.is_none() {
                 bail!("production cần RESEND_API_KEY và MAIL_FROM để gửi email");
             }
+            if cipher.is_none() {
+                bail!("production cần TOKEN_ENCRYPTION_KEYS để mã hoá key lưu trong DB");
+            }
         }
 
         Ok(Self {
@@ -106,6 +116,7 @@ impl Config {
             resend_api_key,
             mail_from,
             trust_proxy,
+            cipher,
         })
     }
 
@@ -179,8 +190,32 @@ mod tests {
                 ("PUBLIC_BASE_URL", "https://crewmate.example/"),
                 ("RESEND_API_KEY", "re_x"),
                 ("MAIL_FROM", "Crewmate <no-reply@crewmate.example>"),
+                (
+                    "TOKEN_ENCRYPTION_KEYS",
+                    "1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+                ),
             ])
             .is_ok()
+        );
+    }
+
+    #[test]
+    fn production_requires_encryption_keys() {
+        let err = load(&[
+            ("APP_ENV", "production"),
+            ("DATABASE_URL", "postgres://x"),
+            ("PUBLIC_BASE_URL", "https://crewmate.example"),
+            ("RESEND_API_KEY", "re_x"),
+            ("MAIL_FROM", "a@b.vn"),
+        ])
+        .unwrap_err();
+        assert!(err.to_string().contains("TOKEN_ENCRYPTION_KEYS"));
+        assert!(
+            load(&[
+                ("DATABASE_URL", "postgres://x"),
+                ("TOKEN_ENCRYPTION_KEYS", "1:ngan")
+            ])
+            .is_err()
         );
     }
 

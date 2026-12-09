@@ -10,6 +10,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
+use crewmate_ai::Ai;
 use crewmate_apps::Catalog;
 use crewmate_identity::{Access, ApiRouter, Identity, RouteInfo, resolve_principal};
 use crewmate_kernel::{ApiError, ApiResult, Config, db, error::ErrorBody, http::ClientInfo};
@@ -38,6 +39,7 @@ pub struct AppState {
     pub identity: Identity,
     pub org: Org,
     pub knowledge: Knowledge,
+    pub ai: Ai,
 }
 
 /// Mọi app + ngách của hệ thống. Thêm app = 1 dòng ở đây. Danh mục sai (thiếu app phụ thuộc,
@@ -69,6 +71,7 @@ impl AppState {
                 Arc::new(catalog()),
             ),
             knowledge: Knowledge::new(db.clone()),
+            ai: Ai::new(db.clone(), &config),
             db,
             config: Arc::new(config),
             identity,
@@ -88,6 +91,12 @@ impl FromRef<AppState> for Knowledge {
     }
 }
 
+impl FromRef<AppState> for Ai {
+    fn from_ref(state: &AppState) -> Self {
+        state.ai.clone()
+    }
+}
+
 impl FromRef<AppState> for Org {
     fn from_ref(state: &AppState) -> Self {
         state.org.clone()
@@ -95,13 +104,14 @@ impl FromRef<AppState> for Org {
 }
 
 /// Migration của mọi crate, theo thứ tự phụ thuộc.
-pub fn migrators() -> [&'static Migrator; 5] {
+pub fn migrators() -> [&'static Migrator; 6] {
     [
         &db::MIGRATOR,
         &crewmate_audit::MIGRATOR,
         &crewmate_identity::MIGRATOR,
         &crewmate_org::MIGRATOR,
         &crewmate_knowledge::MIGRATOR,
+        &crewmate_ai::MIGRATOR,
     ]
 }
 
@@ -122,6 +132,8 @@ pub fn openapi() -> utoipa::openapi::OpenApi {
         .merge_from(crewmate_identity::ApiDoc::openapi())
         .merge_from(crewmate_org::ApiDoc::openapi())
         .merge_from(crewmate_knowledge::ApiDoc::openapi())
+        .merge_from(crewmate_ai::ApiDoc::openapi())
+        .merge_from(crewmate_admin::ApiDoc::openapi())
 }
 
 pub fn openapi_json() -> String {
@@ -142,6 +154,8 @@ fn api_routes() -> ApiRouter<AppState> {
         .merge(crewmate_identity::routes())
         .merge(crewmate_org::routes())
         .merge(crewmate_knowledge::routes())
+        .merge(crewmate_ai::routes())
+        .merge(crewmate_admin::routes())
 }
 
 /// Bảng route `/api` + mức bảo vệ (cho test kiểm mọi route đều có guard).

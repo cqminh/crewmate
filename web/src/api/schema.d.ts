@@ -4,6 +4,180 @@
  */
 
 export interface paths {
+    "/api/admin/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cấu hình AI chung (admin). */
+        get: operations["get_settings"];
+        /** Sửa cấu hình AI chung (admin, cần xác nhận lại mật khẩu). Ghi nhật ký admin (không ghi key). */
+        put: operations["update_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ai/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Thử kết nối bằng cấu hình đã lưu (kể cả khi công tắc tổng đang tắt). Không tính vào lượng dùng. */
+        post: operations["test_connection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nhật ký thao tác admin, mới nhất trước. `q` tìm theo mã hành động (vd `user.lock`). */
+        get: operations["admin_list_audit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/chains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách chuỗi (mới nhất trước), tìm theo tên chuỗi / email chủ. */
+        get: operations["admin_list_chains"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/chains/{chain_id}/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Khoá chuỗi: không ai vào được (423), agent dừng; dữ liệu giữ nguyên. */
+        post: operations["admin_lock_chain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/chains/{chain_id}/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mở khoá chuỗi. */
+        post: operations["admin_unlock_chain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách người dùng (mới nhất trước), tìm theo email / tên. */
+        get: operations["admin_list_users"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chi tiết người dùng + các chuỗi của họ (tên, vai). Không có nội dung của chuỗi. */
+        get: operations["admin_get_user"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users/{user_id}/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Khoá người dùng: huỷ mọi phiên ngay, không đăng nhập được nữa. Chuỗi họ làm chủ vẫn chạy.
+         *     Không khoá được chính mình / admin khác (thu quyền admin bằng CLI trước) → 409.
+         */
+        post: operations["admin_lock_user"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users/{user_id}/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mở khoá người dùng. */
+        post: operations["admin_unlock_user"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/apps": {
         parameters: {
             query?: never;
@@ -301,6 +475,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chains/{chain_id}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nhật ký thao tác trong chuỗi, mới nhất trước (chỉ chủ chuỗi). */
+        get: operations["list_chain_audit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chains/{chain_id}/branches": {
         parameters: {
             query?: never;
@@ -586,6 +777,23 @@ export interface paths {
         patch: operations["update_role"];
         trace?: never;
     };
+    "/api/chains/{chain_id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lượng dùng AI của chuỗi theo tháng / agent / chi nhánh (chỉ chủ chuỗi). */
+        get: operations["chain_usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -715,6 +923,146 @@ export interface components {
         AcceptedInvitation: {
             chain_id: components["schemas"]["ChainId"];
         };
+        AdminAuditEntry: {
+            /** @description Vd `admin.user.lock`, `admin.ai.update`. */
+            action: string;
+            actor_email?: string | null;
+            /** @description `admin` | `system` (lệnh CLI). */
+            actor_kind: string;
+            actor_name?: string | null;
+            changes: unknown;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            ip?: string | null;
+            /** Format: uuid */
+            target_id?: string | null;
+            /** @description Email người dùng / tên chuỗi bị tác động. */
+            target_label?: string | null;
+            target_type?: string | null;
+        };
+        AdminAuditPage: {
+            items: components["schemas"]["AdminAuditEntry"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        AdminChainPage: {
+            items: components["schemas"]["AdminChainView"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        AdminChainView: {
+            /** Format: int64 */
+            agent_count: number;
+            /**
+             * Format: int64
+             * @description Lượng dùng AI tháng này (giờ VN).
+             */
+            ai_calls_this_month: number;
+            /** Format: int64 */
+            ai_replies_this_month: number;
+            /** Format: int64 */
+            ai_tokens_this_month: number;
+            /** @description Tên các app nghiệp vụ đang bật (app lõi luôn bật, không liệt kê). */
+            apps: string[];
+            /**
+             * Format: int64
+             * @description Chi nhánh đang mở.
+             */
+            branch_count: number;
+            /** Format: date-time */
+            created_at: string;
+            id: components["schemas"]["ChainId"];
+            /**
+             * Format: int64
+             * @description Thành viên người đang hoạt động (gồm chủ).
+             */
+            member_count: number;
+            name: string;
+            niche_name: string;
+            owner_email: string;
+            owner_name: string;
+            owner_user_id: components["schemas"]["UserId"];
+            /** @description `active` | `locked`. */
+            status: string;
+        };
+        AdminUserDetail: {
+            chains: components["schemas"]["UserChainView"][];
+            user: components["schemas"]["AdminUserView"];
+        };
+        AdminUserPage: {
+            items: components["schemas"]["AdminUserView"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        AdminUserView: {
+            /** Format: date-time */
+            created_at: string;
+            email: string;
+            email_verified: boolean;
+            id: components["schemas"]["UserId"];
+            /**
+             * Format: int64
+             * @description Số chuỗi tham gia (không phải chủ).
+             */
+            joined_chains: number;
+            /** Format: date-time */
+            last_login_at?: string | null;
+            name: string;
+            /**
+             * Format: int64
+             * @description Số chuỗi làm chủ.
+             */
+            owned_chains: number;
+            /** @description `active` | `locked`. */
+            status: string;
+            /** @description `admin` | `user`. */
+            system_role: string;
+        };
+        /** @description Sửa cấu hình AI chung. `api_key` bỏ trống = giữ key cũ; `clear_key` = xoá key đã lưu. */
+        AiSettingsInput: {
+            api_key?: components["schemas"]["SecretString"] | null;
+            base_prompt: string;
+            base_url: string;
+            clear_key?: boolean;
+            enabled: boolean;
+            model: string;
+            /** Format: int64 */
+            monthly_limit?: number | null;
+            provider: components["schemas"]["Provider"];
+        };
+        /** @description Cấu hình AI chung. Không bao giờ có key, chỉ 4 ký tự cuối. */
+        AiSettingsView: {
+            base_prompt: string;
+            base_url: string;
+            /**
+             * Format: int64
+             * @description Số lượt gọi LLM tháng này (giờ VN), cả hệ thống.
+             */
+            calls_this_month: number;
+            enabled: boolean;
+            /** @description Server có khoá mã hoá (`TOKEN_ENCRYPTION_KEYS`) → lưu key được. */
+            encryption_ready: boolean;
+            has_key: boolean;
+            /** @description 4 ký tự cuối của key. */
+            key_hint?: string | null;
+            model: string;
+            /**
+             * Format: int64
+             * @description Hạn mức số lượt gọi LLM / tháng của cả hệ thống; trống = không giới hạn.
+             */
+            monthly_limit?: number | null;
+            provider: components["schemas"]["Provider"];
+            /** Format: date-time */
+            updated_at: string;
+            updated_by_name?: string | null;
+        };
+        AiTestResult: {
+            error?: string | null;
+            /** Format: int64 */
+            latency_ms: number;
+            ok: boolean;
+            /** @description Câu LLM trả lời (đã cắt ngắn). */
+            reply?: string | null;
+        };
         AppManifest: {
             category: components["schemas"]["Category"];
             /** @description App lõi: luôn bật, không gỡ được. */
@@ -774,6 +1122,30 @@ export interface components {
             installed_at?: string | null;
             status: components["schemas"]["AppStatus"];
         };
+        ChainAuditEntry: {
+            /** @description Vd `app.install`, `knowledge.doc.update`, `admin.chain.lock`. */
+            action: string;
+            /** @description `user` | `member` | `admin` | `system`. */
+            actor_kind: string;
+            /** @description Tên thành viên / người dùng; admin hệ thống không hiện tên. */
+            actor_name?: string | null;
+            changes: unknown;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            target_id?: string | null;
+            target_type?: string | null;
+        };
+        ChainAuditPage: {
+            items: components["schemas"]["ChainAuditEntry"][];
+            /**
+             * Format: uuid
+             * @description Truyền vào `before` để lấy trang tiếp; trống = hết.
+             */
+            next_before?: string | null;
+        };
         ChainDetail: {
             /** Format: date-time */
             created_at: string;
@@ -805,6 +1177,15 @@ export interface components {
             is_owner: boolean;
             name: string;
             status: components["schemas"]["ChainStatus"];
+        };
+        ChainUsageReport: {
+            /** @description Tháng đang xem, `YYYY-MM`. */
+            month: string;
+            /** @description 12 tháng gần nhất có dữ liệu, mới nhất trước. */
+            months: components["schemas"]["MonthUsage"][];
+            /** @description Chi tiết tháng đang xem theo agent × chi nhánh, nhiều lượt gọi trước. */
+            rows: components["schemas"]["UsageBreakdown"][];
+            totals: components["schemas"]["UsageTotals"];
         };
         ChangePasswordInput: {
             current_password: components["schemas"]["SecretString"];
@@ -1011,6 +1392,11 @@ export interface components {
         MessageResponse: {
             message: string;
         };
+        MonthUsage: {
+            /** @description `YYYY-MM`. */
+            month: string;
+            totals: components["schemas"]["UsageTotals"];
+        };
         /** @description Quyền của tôi trong chuỗi. */
         MyMembership: {
             /** @description Mọi chi nhánh (kể cả chi nhánh mở sau này). */
@@ -1032,11 +1418,22 @@ export interface components {
             /** @description 1 câu cho thẻ chọn ngách. */
             summary: string;
         };
+        /** @description Phân trang chung. */
+        PageInfo: {
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            page_size: number;
+            /** Format: int64 */
+            total: number;
+        };
         /** @description Quyền trên 1 menu. */
         Permission: {
             level: components["schemas"]["Level"];
             menu: string;
         };
+        /** @enum {string} */
+        Provider: "ollama";
         ReauthInput: {
             password: components["schemas"]["SecretString"];
         };
@@ -1125,6 +1522,40 @@ export interface components {
             branch_ids?: components["schemas"]["BranchId"][];
             permissions: components["schemas"]["Permission"][];
         };
+        /** @description Lượng dùng của 1 agent / chi nhánh trong tháng. */
+        UsageBreakdown: {
+            agent_member_id?: components["schemas"]["MemberId"] | null;
+            agent_name?: string | null;
+            branch_id?: components["schemas"]["BranchId"] | null;
+            branch_name?: string | null;
+            totals: components["schemas"]["UsageTotals"];
+        };
+        UsageTotals: {
+            /**
+             * Format: int64
+             * @description Số lượt gọi LLM.
+             */
+            calls: number;
+            /**
+             * Format: int64
+             * @description Số câu trả lời đã gửi.
+             */
+            replies: number;
+            /** Format: int64 */
+            tokens_in: number;
+            /** Format: int64 */
+            tokens_out: number;
+        };
+        /** @description 1 chuỗi người dùng làm chủ / tham gia. */
+        UserChainView: {
+            chain_id: components["schemas"]["ChainId"];
+            chain_name: string;
+            /** @description `active` | `locked`. */
+            chain_status: string;
+            is_owner: boolean;
+            /** @description Trạng thái thành viên: `active` | `removed`. */
+            member_status: string;
+        };
         /**
          * Format: uuid
          * @description Tài khoản đăng nhập.
@@ -1151,6 +1582,402 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSettingsView"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiSettingsInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSettingsView"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `reauth_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `encryption_unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    test_connection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiTestResult"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_list_audit: {
+        parameters: {
+            query?: {
+                /** @description Tìm theo email / tên. */
+                q?: string;
+                /** @description Trang, từ 1. */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAuditPage"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_list_chains: {
+        parameters: {
+            query?: {
+                /** @description Tìm theo email / tên. */
+                q?: string;
+                /** @description Trang, từ 1. */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminChainPage"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_lock_chain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `reauth_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_unlock_chain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `reauth_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_list_users: {
+        parameters: {
+            query?: {
+                /** @description Tìm theo email / tên. */
+                q?: string;
+                /** @description Trang, từ 1. */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserPage"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_get_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: components["schemas"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserDetail"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_lock_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: components["schemas"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `reauth_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_unlock_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: components["schemas"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `reauth_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_apps: {
         parameters: {
             query?: never;
@@ -1934,6 +2761,56 @@ export interface operations {
                 };
             };
             423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_chain_audit: {
+        parameters: {
+            query?: {
+                /** @description Lấy các dòng cũ hơn dòng này. */
+                before?: string;
+                /** @description Số dòng, mặc định 50, tối đa 100. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChainAuditPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3373,6 +4250,54 @@ export interface operations {
                 };
             };
             423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    chain_usage: {
+        parameters: {
+            query?: {
+                /** @description `YYYY-MM`; bỏ trống = tháng này (giờ VN). */
+                month?: string;
+            };
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChainUsageReport"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

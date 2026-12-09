@@ -8,6 +8,7 @@
 
 mod access;
 mod branches;
+mod chain_audit;
 mod chains;
 pub mod core_apps;
 mod ctx;
@@ -32,6 +33,7 @@ use utoipa::OpenApi;
 
 pub use access::Permission;
 pub use branches::{BranchInput, BranchStatus, BranchView};
+pub use chain_audit::{ChainAuditEntry, ChainAuditPage};
 pub use chains::{
     ChainDetail, ChainStatus, ChainSummary, CreateChainInput, MenuView, MyMembership,
     UpdateChainInput,
@@ -130,6 +132,11 @@ where
             "/chains/{chain_id}/branches/{branch_id}/reopen",
             Access::Chain,
             post(branches::reopen_branch),
+        )
+        .route(
+            "/chains/{chain_id}/audit",
+            Access::Chain,
+            get(chain_audit::list_chain_audit),
         )
         .route(
             "/chains/{chain_id}/apps",
@@ -235,6 +242,7 @@ where
         roles::create_role,
         roles::update_role,
         roles::delete_role,
+        chain_audit::list_chain_audit,
     ),
     tags((name = "org", description = "Chuỗi, chi nhánh, thành viên, quyền"))
 )]

@@ -25,6 +25,24 @@ async fn main() -> anyhow::Result<()> {
     let pool = db::connect(&config.database_url).await?;
     migrate(&pool).await?;
 
+    // `crewmate-server admin grant|revoke <email>` → cấp / thu quyền admin (không có API cho việc này).
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("admin") {
+        let grant = match args.get(1).map(String::as_str) {
+            Some("grant") => true,
+            Some("revoke") => false,
+            _ => anyhow::bail!("cách dùng: crewmate-server admin grant|revoke <email>"),
+        };
+        let email = args
+            .get(2)
+            .context("cách dùng: crewmate-server admin grant|revoke <email>")?;
+        println!(
+            "{}",
+            crewmate_admin::cli::set_admin(&pool, email, grant).await?
+        );
+        return Ok(());
+    }
+
     let mailer = Arc::new(Mailer::from_config(&config));
     tracing::info!("gửi email: {}", mailer.kind());
     if let Some(code) = &config.dev_email_code {

@@ -1,0 +1,21 @@
+[package]
+name = "crewmate-ai"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+axum = "0.8.9"
+chrono = { version = "0.4.45", features = ["serde"] }
+crewmate-audit.workspace = true
+crewmate-identity.workspace = true
+crewmate-kernel.workspace = true
+crewmate-org.workspace = true
+reqwest = { version = "0.12.28", default-features = false, features = ["rustls-tls", "json"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres", "uuid", "chrono", "json", "migrate", "macros"] }
+tokio = { version = "1.54.1", features = ["time"] }
+tracing = "0.1.44"
+utoipa = { version = "6.0.0", features = ["uuid", "chrono"] }
+uuid = { version = "1.29.3", features = ["v7", "serde"] }

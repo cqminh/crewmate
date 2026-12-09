@@ -1,15 +1,22 @@
 // `npm run dev`: bật Postgres (docker) → chạy server Rust (4100) + web Vite (5173) cùng lúc.
 // Ctrl+C dừng cả hai. Sửa code Rust thì Ctrl+C rồi chạy lại (Vite tự nạp lại phía web).
 import { spawn, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 
 const root = new URL("..", import.meta.url);
 const opts = { cwd: root, shell: process.platform === "win32" };
 
 if (!existsSync(new URL(".env", root))) {
-  copyFileSync(new URL(".env.example", root), new URL(".env", root));
-  console.log("[dev] chưa có .env → đã tạo từ .env.example");
+  // Khoá mã hoá key lưu DB: sinh ngẫu nhiên riêng cho máy này (không bao giờ commit).
+  const key = `1:${randomBytes(32).toString("base64")}`;
+  const env = readFileSync(new URL(".env.example", root), "utf8").replace(
+    /^TOKEN_ENCRYPTION_KEYS=$/m,
+    `TOKEN_ENCRYPTION_KEYS=${key}`,
+  );
+  writeFileSync(new URL(".env", root), env);
+  console.log("[dev] chưa có .env → đã tạo từ .env.example (kèm khoá mã hoá ngẫu nhiên)");
 }
 if (!existsSync(new URL("web/node_modules", root))) {
   console.log("[dev] cài thư viện web…");

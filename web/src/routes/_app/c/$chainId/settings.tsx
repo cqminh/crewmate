@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { api, errorMessage, unwrap } from "@/api/client";
@@ -27,6 +27,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { actionLabel, changesSummary, formatDateTime, formatNumber } from "@/lib/audit";
 import { type Branch, branchesQuery, chainQuery, defaultHours, summarizeHours } from "@/lib/org";
 
 export const Route = createFileRoute("/_app/c/$chainId/settings")({
@@ -44,6 +45,8 @@ function Settings() {
       <h1 className="text-2xl font-semibold tracking-tight">Cài đặt</h1>
       <ChainInfo chainId={chainId} />
       <Branches chainId={chainId} />
+      {chain.me.is_owner && <AiUsage chainId={chainId} />}
+      {chain.me.is_owner && <ChainAudit chainId={chainId} />}
     </div>
   );
 }
@@ -302,5 +305,149 @@ function BranchDialog(props: { chainId: string; editing: Editing; onDone: () => 
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+// ---------- Mức dùng AI (chủ chuỗi) ----------
+
+function AiUsage({ chainId }: { chainId: string }) {
+  const [month, setMonth] = useState<string | null>(null);
+  const usage = useQuery({
+    queryKey: ["chains", chainId, "usage", month],
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/api/chains/{chain_id}/usage", {
+          params: { path: { chain_id: chainId }, query: month ? { month } : {} },
+        }),
+      ),
+  });
+  const data = usage.data;
+  const months = data ? Array.from(new Set([data.month, ...data.months.map((m) => m.month)])) : [];
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Mức dùng AI</CardTitle>
+        <CardDescription>
+          Số câu trả lời và lượt gọi AI theo tháng (giờ Việt Nam). Hiện miễn phí, chỉ đếm để theo dõi.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {usage.isError && <FormError message={errorMessage(usage.error)} />}
+        {data && (
+          <>
+            <div className="flex flex-wrap gap-2">
+              {months.map((m) => (
+                <Button
+                  key={m}
+                  size="sm"
+                  variant={m === data.month ? "default" : "outline"}
+                  onClick={() => setMonth(m)}
+                >
+                  {m.slice(5)}/{m.slice(0, 4)}
+                </Button>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Stat label="Câu trả lời" value={data.totals.replies} />
+              <Stat label="Lượt gọi AI" value={data.totals.calls} />
+              <Stat label="Token vào" value={data.totals.tokens_in} />
+              <Stat label="Token ra" value={data.totals.tokens_out} />
+            </div>
+            {data.rows.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Tháng này chưa dùng AI.</p>
+            ) : (
+              <table className="w-full text-sm">
+                <thead className="text-left text-muted-foreground">
+                  <tr>
+                    <th className="py-1 font-normal">Agent</th>
+                    <th className="py-1 font-normal">Chi nhánh</th>
+                    <th className="py-1 text-right font-normal">Trả lời</th>
+                    <th className="py-1 text-right font-normal">Lượt gọi</th>
+                    <th className="py-1 text-right font-normal">Token</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.rows.map((r, i) => (
+                    <tr key={i} className="border-t">
+                      <td className="py-1.5">{r.agent_name ?? "Chạy thử / khác"}</td>
+                      <td className="py-1.5">{r.branch_name ?? "—"}</td>
+                      <td className="py-1.5 text-right">{formatNumber(r.totals.replies)}</td>
+                      <td className="py-1.5 text-right">{formatNumber(r.totals.calls)}</td>
+                      <td className="py-1.5 text-right">
+                        {formatNumber(r.totals.tokens_in + r.totals.tokens_out)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-md border p-3">
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="text-lg font-semibold">{formatNumber(value)}</div>
+    </div>
+  );
+}
+
+// ---------- Nhật ký chuỗi (chủ chuỗi) ----------
+
+function actorName(e: { actor_kind: string; actor_name?: string | null }): string {
+  if (e.actor_kind === "admin") return "Quản trị Crewmate";
+  if (e.actor_kind === "system") return "Hệ thống";
+  return e.actor_name ?? "—";
+}
+
+function ChainAudit({ chainId }: { chainId: string }) {
+  const log = useInfiniteQuery({
+    queryKey: ["chains", chainId, "audit"],
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam }) =>
+      unwrap(
+        await api.GET("/api/chains/{chain_id}/audit", {
+          params: { path: { chain_id: chainId }, query: pageParam ? { before: pageParam } : {} },
+        }),
+      ),
+    getNextPageParam: (last) => last.next_before ?? null,
+  });
+  const items = log.data?.pages.flatMap((p) => p.items) ?? [];
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Nhật ký</CardTitle>
+        <CardDescription>Ai đã làm gì trong chuỗi, mới nhất trước.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {log.isError && <FormError message={errorMessage(log.error)} />}
+        <ul className="divide-y text-sm">
+          {items.map((e) => (
+            <li key={e.id} className="py-2">
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                <span className="font-medium">{actionLabel(e.action)}</span>
+                <span className="text-muted-foreground">bởi {actorName(e)}</span>
+                <span className="ml-auto text-xs text-muted-foreground">{formatDateTime(e.created_at)}</span>
+              </div>
+              {changesSummary(e.changes) && (
+                <div className="mt-0.5 break-words text-xs text-muted-foreground">{changesSummary(e.changes)}</div>
+              )}
+            </li>
+          ))}
+        </ul>
+        {log.hasNextPage && (
+          <Button variant="outline" size="sm" disabled={log.isFetchingNextPage} onClick={() => log.fetchNextPage()}>
+            {log.isFetchingNextPage ? "Đang tải…" : "Xem thêm"}
+          </Button>
+        )}
+      </CardContent>
+    </Card>
   );
 }

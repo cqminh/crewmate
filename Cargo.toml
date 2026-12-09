@@ -1,0 +1,21 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+
+[workspace.dependencies]
+crewmate-kernel = { path = "crates/kernel" }
+
+[profile.dev]
+# Biên dịch nhanh hơn trên Windows: bỏ thông tin debug của thư viện ngoài.
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+lto = "thin"
+strip = true

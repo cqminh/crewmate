@@ -1,0 +1,24 @@
+# Rust
+/target/
+
+# Node / web
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Bí mật + dữ liệu cục bộ
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+/uploads/
+/media/
+/.data/
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db

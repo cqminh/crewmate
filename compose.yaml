@@ -1,0 +1,23 @@
+# Postgres cho dev. Chạy: npm run db:up (hoặc docker compose up -d db)
+name: crewmate
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: crewmate
+      POSTGRES_USER: crewmate
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-crewmate_dev}
+    ports:
+      # 5432/5433 đã có Postgres khác trên máy dev → dùng 5434.
+      - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U crewmate -d crewmate"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  db-data:

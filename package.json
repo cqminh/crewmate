@@ -1,0 +1,15 @@
+{
+  "name": "crewmate",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "npm --prefix web install",
+    "dev": "node scripts/dev.mjs",
+    "db:up": "docker compose up -d --wait db",
+    "db:down": "docker compose down",
+    "db:psql": "docker compose exec db psql -U crewmate",
+    "gen:api": "cargo run -q -p crewmate-server -- openapi > web/src/api/openapi.json && npm --prefix web run gen:api",
+    "check": "cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test && npm --prefix web run typecheck",
+    "build": "npm --prefix web run build && cargo build --release -p crewmate-server"
+  }
+}

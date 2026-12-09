@@ -31,11 +31,7 @@ pub async fn app(pool: PgPool) -> Router {
     .unwrap();
     let mailer = Arc::new(Mailer::from_config(&config));
     let identity = Identity::new(pool.clone(), &config, mailer);
-    build_router(AppState {
-        db: pool,
-        config: Arc::new(config),
-        identity,
-    })
+    build_router(AppState::new(pool, config, identity))
 }
 
 /// 1 trình duyệt: tự gửi Origin/Host như trình duyệt thật, giữ cookie phiên.
@@ -114,6 +110,19 @@ impl Browser {
         self.call(Method::POST, path, Some(body)).await
     }
 
+    pub async fn patch(&mut self, path: &str, body: Value) -> Res {
+        self.call(Method::PATCH, path, Some(body)).await
+    }
+
+    /// Tạo chuỗi (ngách "Khác", 1 chi nhánh) → id chuỗi.
+    pub async fn create_chain(&mut self, name: &str) -> String {
+        let r = self
+            .post("/api/chains", chain_input(name, &new_request_id()))
+            .await;
+        assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+        r.body["id"].as_str().unwrap().to_owned()
+    }
+
     pub async fn register(&mut self, email: &str) -> Res {
         self.post(
             "/api/auth/register",
@@ -149,4 +158,32 @@ pub async fn clear_limits(pool: &PgPool) {
         .execute(pool)
         .await
         .unwrap();
+}
+
+/// Thân request tạo chuỗi hợp lệ.
+pub fn chain_input(name: &str, request_id: &str) -> Value {
+    json!({
+        "request_id": request_id,
+        "name": name,
+        "phone": "0901 234 567",
+        "niche_key": "other",
+        "branch": { "name": format!("{name} - Quận 1"), "address": "1 Lê Lợi, Quận 1" },
+    })
+}
+
+/// UUID ngẫu nhiên (dạng chữ) cho `request_id`.
+pub fn new_request_id() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static N: AtomicU64 = AtomicU64::new(1);
+    let n = N.fetch_add(1, Ordering::Relaxed);
+    let t = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos() as u64;
+    format!(
+        "{:08x}-{:04x}-7000-8000-{:012x}",
+        (t >> 32) as u32,
+        (t >> 16) as u16,
+        n
+    )
 }

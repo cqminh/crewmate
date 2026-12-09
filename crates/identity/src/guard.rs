@@ -21,7 +21,14 @@ pub enum Access {
     User,
     /// Admin hệ thống. Không phải admin (kể cả chưa đăng nhập) → 404, không lộ là route có tồn tại.
     Admin,
+    /// Thành viên chuỗi: đường dẫn bắt buộc bắt đầu bằng `/chains/{chain_id}`. Chưa đăng nhập → 401;
+    /// không phải thành viên → 404; chuỗi bị khoá → 423. Phần kiểm thành viên do crate `org` làm
+    /// (middleware `resolve_chain` + extractor `ChainCtx`, thiếu thì từ chối).
+    Chain,
 }
+
+/// Tiền tố bắt buộc của route [`Access::Chain`].
+pub const CHAIN_PREFIX: &str = "/chains/{chain_id}";
 
 #[derive(Debug, Clone)]
 pub struct RouteInfo {
@@ -62,9 +69,17 @@ where
                 "{path}: mọi method của 1 đường dẫn phải cùng mức bảo vệ"
             );
         }
+        let in_chain = path == CHAIN_PREFIX || path.starts_with(&format!("{CHAIN_PREFIX}/"));
+        assert_eq!(
+            access == Access::Chain,
+            in_chain,
+            "{path}: route dưới {CHAIN_PREFIX} phải (và chỉ nó mới được) khai báo Access::Chain"
+        );
         let method_router = match access {
             Access::Public => method_router,
-            Access::User => method_router.route_layer(middleware::from_fn(require_user)),
+            Access::User | Access::Chain => {
+                method_router.route_layer(middleware::from_fn(require_user))
+            }
             Access::Admin => method_router.route_layer(middleware::from_fn(require_admin)),
         };
         self.router = self.router.route(path, method_router);

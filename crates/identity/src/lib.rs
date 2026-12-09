@@ -18,7 +18,7 @@ use utoipa::{OpenApi, ToSchema};
 use uuid::Uuid;
 
 pub use codes::CodePurpose;
-pub use guard::{Access, ApiRouter, RouteInfo, resolve_principal};
+pub use guard::{Access, ApiRouter, CHAIN_PREFIX, RouteInfo, resolve_principal};
 pub use handlers::{MeResponse, MessageResponse, SessionView, UserView};
 pub use session::CookieSettings;
 

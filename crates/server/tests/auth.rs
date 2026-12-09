@@ -420,6 +420,8 @@ async fn security_headers_present(pool: PgPool) {
 #[sqlx::test(migrations = false)]
 async fn every_route_is_guarded(pool: PgPool) {
     let app = app(pool).await;
+    let mut stranger = Browser::new(&app);
+    stranger.signup("nguoi-la@tiemhoa.test").await;
     let table = route_table();
     let doc = openapi();
     let documented: Vec<String> = doc.paths.paths.keys().cloned().collect();
@@ -443,20 +445,45 @@ async fn every_route_is_guarded(pool: PgPool) {
             (Method::PATCH, item.patch.is_some()),
             (Method::DELETE, item.delete.is_some()),
         ];
-        let concrete = path.replace("{id}", "00000000-0000-0000-0000-000000000000");
+        let concrete = fill_params(path);
         for (method, present) in methods {
             if !present {
                 continue;
             }
             let body = (method != Method::GET).then(|| json!({}));
             let r = Browser::new(&app)
-                .call(method.clone(), &concrete, body)
+                .call(method.clone(), &concrete, body.clone())
                 .await;
             match route.access {
-                Access::User => assert_eq!(r.status, StatusCode::UNAUTHORIZED, "{method} {path}"),
+                Access::User | Access::Chain => {
+                    assert_eq!(r.status, StatusCode::UNAUTHORIZED, "{method} {path}")
+                }
                 Access::Admin => assert_eq!(r.status, StatusCode::NOT_FOUND, "{method} {path}"),
                 Access::Public => assert_ne!(r.status, StatusCode::UNAUTHORIZED, "{method} {path}"),
             }
+            // Đã đăng nhập nhưng không phải thành viên chuỗi → 404 ở mọi route trong chuỗi.
+            if route.access == Access::Chain {
+                let r = stranger.call(method.clone(), &concrete, body).await;
+                assert_eq!(
+                    r.status,
+                    StatusCode::NOT_FOUND,
+                    "{method} {path} (không phải thành viên)"
+                );
+            }
         }
     }
+}
+
+/// `{chain_id}`, `{id}`… → 1 UUID không tồn tại.
+fn fill_params(path: &str) -> String {
+    let mut out = String::new();
+    let mut rest = path;
+    while let Some(start) = rest.find('{') {
+        let end = rest[start..].find('}').expect("đóng ngoặc") + start;
+        out.push_str(&rest[..start]);
+        out.push_str("0190a000-0000-7000-8000-000000000000");
+        rest = &rest[end + 1..];
+    }
+    out.push_str(rest);
+    out
 }

@@ -34,9 +34,10 @@ crates/
   kernel/    cấu hình, DB + migration, lỗi API, kiểu ID, bí mật, mã ngẫu nhiên, giới hạn tần suất, gửi email (Resend)
   audit/     nhật ký thao tác
   identity/  tài khoản, đăng ký / đăng nhập bằng mã email, phiên, mức bảo vệ route (ApiRouter + Access)
+  org/       chuỗi, chi nhánh, thành viên, quyền chi nhánh × menu (ChainCtx), vai mẫu
   server/    ghép thành 1 binary: router /api, middleware bảo mật (Origin, header, IP), OpenAPI, phục vụ web/dist
 web/         React + Vite + TanStack Router/Query + shadcn/ui
 scripts/     dev.mjs (chạy dev bằng 1 lệnh)
 compose.yaml Postgres dev
 ```
-Mỗi phần nghiệp vụ (identity, org, apps, ai, knowledge, agents, audit, admin…) là 1 crate riêng trong `crates/`, thêm dần theo `../docs/09-core.md`. Mỗi crate có `migrations/` riêng, đặt tên file theo thời gian (`YYYYMMDDhhmmss_mo_ta.sql`) và đăng ký migrator trong `crates/server/src/main.rs`.
+Mỗi phần nghiệp vụ (identity, org, apps, ai, knowledge, agents, audit, admin…) là 1 crate riêng trong `crates/`, thêm dần theo `../docs/09-core.md`. Mỗi crate có `migrations/` riêng, đặt tên file theo thời gian (`YYYYMMDDhhmmss_mo_ta.sql`) và đăng ký migrator trong `crates/server/src/lib.rs` (`migrators()`).

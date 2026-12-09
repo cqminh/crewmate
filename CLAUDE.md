@@ -93,7 +93,9 @@ Tiệm hoa nói riêng và buôn bán nói chung, lấy nghiệp vụ từ flowe
 - Web giữ **TypeScript 5** (openapi-typescript chưa nhận TS 7).
 - **Email: Resend** (chốt 09/12). Dev đặt `DEV_EMAIL_CODE=123456` → mọi mã là 123456, không gửi email (đăng ký email giả được); bỏ dòng đó + điền `RESEND_API_KEY`/`MAIL_FROM` để gửi thật. Dev đặt `DEV_WEAK_PASSWORDS=true` → nhận mọi mật khẩu (ngắn / dễ đoán); production bật 1 trong 2 cờ dev thì server không chạy.
 - **SQL**: hiện dùng truy vấn kiểm lúc chạy (`sqlx::query_as` + test trên Postgres thật), chưa dùng macro `query!` kiểm lúc biên dịch (cần cài `sqlx-cli` + `.sqlx` offline; làm khi CI). sqlx 0.9 vẫn chặn SQL ghép chuỗi lúc biên dịch.
-- Route `/api` chỉ thêm qua `identity::ApiRouter::route(path, Access, …)` (Public / User / Admin) — không có route quên kiểm đăng nhập; test `every_route_is_guarded` đối chiếu router với OpenAPI. Test HTTP ở `crates/server/tests/` (cần Postgres dev đang chạy).
+- Route `/api` chỉ thêm qua `identity::ApiRouter::route(path, Access, …)` (Public / User / Admin / **Chain**) — không có route quên kiểm đăng nhập; test `every_route_is_guarded` đối chiếu router với OpenAPI (route Chain: chưa đăng nhập → 401, người ngoài chuỗi → 404). Test HTTP ở `crates/server/tests/` (cần Postgres dev đang chạy).
+- **API trong chuỗi**: đường dẫn `/chains/{chain_id}/…` bắt buộc `Access::Chain` (và ngược lại, `ApiRouter` assert). Middleware `org::resolve_chain` kiểm thành viên → `ChainCtx` (không phải thành viên → 404, chuỗi khoá → 423). Handler lấy `chain_id` **chỉ** từ `ChainCtx`, kiểm quyền bằng `ctx.require(menu, level, branch?)` / `ctx.require_owner()`. Bảng con dùng khoá ngoại kép `(chain_id, x_id)`.
+- Danh sách chuỗi của tôi ở `GET /api/chains` (không nhét vào `/api/me` như `09-core.md`, để `identity` không phụ thuộc `org`). Menu của app lõi tạm khai báo trong `org::menu`, chuyển sang manifest khi có crate `apps`.
 - Migration: mỗi crate 1 thư mục `migrations/`, tên file `YYYYMMDDhhmmss_*.sql`, chạy qua `kernel::db::migrate` (chung bảng `_sqlx_migrations`, bỏ qua bản của crate khác). Lỗi API: `kernel::ApiError` → `{error, message}`.
 
 ## Bảo mật (yêu cầu cố định của người dùng, 09/12/2026)

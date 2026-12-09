@@ -27,11 +27,7 @@ fn state(web_dist: &str) -> AppState {
         &config,
         Arc::new(Mailer::Log { show_body: false }),
     );
-    AppState {
-        db,
-        config: Arc::new(config),
-        identity,
-    }
+    AppState::new(db, config, identity)
 }
 
 async fn get(app: axum::Router, uri: &str) -> (StatusCode, String) {

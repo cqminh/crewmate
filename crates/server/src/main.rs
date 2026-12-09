@@ -37,11 +37,7 @@ async fn main() -> anyhow::Result<()> {
     identity.spawn_cleanup();
 
     let addr = config.bind_addr;
-    let state = AppState {
-        db: pool,
-        config: Arc::new(config),
-        identity,
-    };
+    let state = AppState::new(pool, config, identity);
     let app = build_router(state);
 
     let listener = tokio::net::TcpListener::bind(addr)

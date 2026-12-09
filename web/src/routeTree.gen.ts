@@ -17,6 +17,11 @@ import { Route as ResetRouteImport } from './routes/reset'
 import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAccountRouteImport } from './routes/_app/account'
+import { Route as AppCChainIdRouteImport } from './routes/_app/c/$chainId'
+import { Route as AppChainsNewRouteImport } from './routes/_app/chains/new'
+import { Route as AppCChainIdIndexRouteImport } from './routes/_app/c/$chainId/index'
+import { Route as AppCChainIdSplatRouteImport } from './routes/_app/c/$chainId/$'
+import { Route as AppCChainIdSettingsRouteImport } from './routes/_app/c/$chainId/settings'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -57,6 +62,31 @@ const AppAccountRoute = AppAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => AppRoute,
 } as any)
+const AppCChainIdRoute = AppCChainIdRouteImport.update({
+  id: '/c/$chainId',
+  path: '/c/$chainId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppChainsNewRoute = AppChainsNewRouteImport.update({
+  id: '/chains/new',
+  path: '/chains/new',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCChainIdIndexRoute = AppCChainIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppCChainIdRoute,
+} as any)
+const AppCChainIdSplatRoute = AppCChainIdSplatRouteImport.update({
+  id: '/$',
+  path: '/$',
+  getParentRoute: () => AppCChainIdRoute,
+} as any)
+const AppCChainIdSettingsRoute = AppCChainIdSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AppCChainIdRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -66,6 +96,11 @@ export interface FileRoutesByFullPath {
   '/reset': typeof ResetRoute
   '/verify': typeof VerifyRoute
   '/account': typeof AppAccountRoute
+  '/c/$chainId': typeof AppCChainIdRouteWithChildren
+  '/chains/new': typeof AppChainsNewRoute
+  '/c/$chainId/$': typeof AppCChainIdSplatRoute
+  '/c/$chainId/settings': typeof AppCChainIdSettingsRoute
+  '/c/$chainId/': typeof AppCChainIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/forgot': typeof ForgotRoute
@@ -75,6 +110,10 @@ export interface FileRoutesByTo {
   '/verify': typeof VerifyRoute
   '/account': typeof AppAccountRoute
   '/': typeof AppIndexRoute
+  '/chains/new': typeof AppChainsNewRoute
+  '/c/$chainId/$': typeof AppCChainIdSplatRoute
+  '/c/$chainId/settings': typeof AppCChainIdSettingsRoute
+  '/c/$chainId': typeof AppCChainIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -86,14 +125,40 @@ export interface FileRoutesById {
   '/verify': typeof VerifyRoute
   '/_app/account': typeof AppAccountRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/c/$chainId': typeof AppCChainIdRouteWithChildren
+  '/_app/chains/new': typeof AppChainsNewRoute
+  '/_app/c/$chainId/$': typeof AppCChainIdSplatRoute
+  '/_app/c/$chainId/settings': typeof AppCChainIdSettingsRoute
+  '/_app/c/$chainId/': typeof AppCChainIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/forgot' | '/login' | '/register' | '/reset' | '/verify' | '/account'
+    | '/'
+    | '/forgot'
+    | '/login'
+    | '/register'
+    | '/reset'
+    | '/verify'
+    | '/account'
+    | '/c/$chainId'
+    | '/chains/new'
+    | '/c/$chainId/$'
+    | '/c/$chainId/settings'
+    | '/c/$chainId/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    '/forgot' | '/login' | '/register' | '/reset' | '/verify' | '/account' | '/'
+    | '/forgot'
+    | '/login'
+    | '/register'
+    | '/reset'
+    | '/verify'
+    | '/account'
+    | '/'
+    | '/chains/new'
+    | '/c/$chainId/$'
+    | '/c/$chainId/settings'
+    | '/c/$chainId'
   id:
     | '__root__'
     | '/_app'
@@ -104,6 +169,11 @@ export interface FileRouteTypes {
     | '/verify'
     | '/_app/account'
     | '/_app/'
+    | '/_app/c/$chainId'
+    | '/_app/chains/new'
+    | '/_app/c/$chainId/$'
+    | '/_app/c/$chainId/settings'
+    | '/_app/c/$chainId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -173,17 +243,72 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/c/$chainId': {
+      id: '/_app/c/$chainId'
+      path: '/c/$chainId'
+      fullPath: '/c/$chainId'
+      preLoaderRoute: typeof AppCChainIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/chains/new': {
+      id: '/_app/chains/new'
+      path: '/chains/new'
+      fullPath: '/chains/new'
+      preLoaderRoute: typeof AppChainsNewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/c/$chainId/': {
+      id: '/_app/c/$chainId/'
+      path: '/'
+      fullPath: '/c/$chainId/'
+      preLoaderRoute: typeof AppCChainIdIndexRouteImport
+      parentRoute: typeof AppCChainIdRoute
+    }
+    '/_app/c/$chainId/$': {
+      id: '/_app/c/$chainId/$'
+      path: '/$'
+      fullPath: '/c/$chainId/$'
+      preLoaderRoute: typeof AppCChainIdSplatRouteImport
+      parentRoute: typeof AppCChainIdRoute
+    }
+    '/_app/c/$chainId/settings': {
+      id: '/_app/c/$chainId/settings'
+      path: '/settings'
+      fullPath: '/c/$chainId/settings'
+      preLoaderRoute: typeof AppCChainIdSettingsRouteImport
+      parentRoute: typeof AppCChainIdRoute
+    }
   }
 }
+
+interface AppCChainIdRouteChildren {
+  AppCChainIdSplatRoute: typeof AppCChainIdSplatRoute
+  AppCChainIdSettingsRoute: typeof AppCChainIdSettingsRoute
+  AppCChainIdIndexRoute: typeof AppCChainIdIndexRoute
+}
+
+const AppCChainIdRouteChildren: AppCChainIdRouteChildren = {
+  AppCChainIdSplatRoute: AppCChainIdSplatRoute,
+  AppCChainIdSettingsRoute: AppCChainIdSettingsRoute,
+  AppCChainIdIndexRoute: AppCChainIdIndexRoute,
+}
+
+const AppCChainIdRouteWithChildren = AppCChainIdRoute._addFileChildren(
+  AppCChainIdRouteChildren,
+)
 
 interface AppRouteChildren {
   AppAccountRoute: typeof AppAccountRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppCChainIdRoute: typeof AppCChainIdRouteWithChildren
+  AppChainsNewRoute: typeof AppChainsNewRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppAccountRoute: AppAccountRoute,
   AppIndexRoute: AppIndexRoute,
+  AppCChainIdRoute: AppCChainIdRouteWithChildren,
+  AppChainsNewRoute: AppChainsNewRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

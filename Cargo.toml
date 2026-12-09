@@ -10,6 +10,7 @@ version = "0.1.0"
 crewmate-kernel = { path = "crates/kernel" }
 crewmate-audit = { path = "crates/audit" }
 crewmate-identity = { path = "crates/identity" }
+crewmate-org = { path = "crates/org" }
 
 [profile.dev]
 # Biên dịch nhanh hơn trên Windows: bỏ thông tin debug của thư viện ngoài.

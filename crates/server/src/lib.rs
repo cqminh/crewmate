@@ -12,6 +12,7 @@ use axum::{
 };
 use crewmate_identity::{Access, ApiRouter, Identity, RouteInfo, resolve_principal};
 use crewmate_kernel::{ApiError, ApiResult, Config, db, error::ErrorBody, http::ClientInfo};
+use crewmate_org::{Org, resolve_chain};
 use serde::Serialize;
 use sqlx::{PgPool, migrate::Migrator};
 use tower_http::{
@@ -33,6 +34,18 @@ pub struct AppState {
     pub db: PgPool,
     pub config: Arc<Config>,
     pub identity: Identity,
+    pub org: Org,
+}
+
+impl AppState {
+    pub fn new(db: PgPool, config: Config, identity: Identity) -> Self {
+        Self {
+            org: Org::new(db.clone()),
+            db,
+            config: Arc::new(config),
+            identity,
+        }
+    }
 }
 
 impl FromRef<AppState> for Identity {
@@ -41,12 +54,19 @@ impl FromRef<AppState> for Identity {
     }
 }
 
+impl FromRef<AppState> for Org {
+    fn from_ref(state: &AppState) -> Self {
+        state.org.clone()
+    }
+}
+
 /// Migration của mọi crate, theo thứ tự phụ thuộc.
-pub fn migrators() -> [&'static Migrator; 3] {
+pub fn migrators() -> [&'static Migrator; 4] {
     [
         &db::MIGRATOR,
         &crewmate_audit::MIGRATOR,
         &crewmate_identity::MIGRATOR,
+        &crewmate_org::MIGRATOR,
     ]
 }
 
@@ -63,7 +83,9 @@ pub async fn migrate(pool: &PgPool) -> anyhow::Result<()> {
 struct ApiDoc;
 
 pub fn openapi() -> utoipa::openapi::OpenApi {
-    ApiDoc::openapi().merge_from(crewmate_identity::ApiDoc::openapi())
+    ApiDoc::openapi()
+        .merge_from(crewmate_identity::ApiDoc::openapi())
+        .merge_from(crewmate_org::ApiDoc::openapi())
 }
 
 pub fn openapi_json() -> String {
@@ -82,6 +104,7 @@ fn api_routes() -> ApiRouter<AppState> {
             get(|| async { ([(header::CONTENT_TYPE, "application/json")], openapi_json()) }),
         )
         .merge(crewmate_identity::routes())
+        .merge(crewmate_org::routes())
 }
 
 /// Bảng route `/api` + mức bảo vệ (cho test kiểm mọi route đều có guard).
@@ -91,9 +114,13 @@ pub fn route_table() -> Vec<RouteInfo> {
 
 pub fn build_router(state: AppState) -> Router {
     let (api, _) = api_routes().into_parts();
-    // Layer thêm sau bọc ngoài: kiểm Origin → đọc phiên → guard của route → handler.
+    // Layer thêm sau bọc ngoài: kiểm Origin → đọc phiên → kiểm thành viên chuỗi → guard của route → handler.
     let api = api
         .fallback(|| async { ApiError::not_found() })
+        .layer(middleware::from_fn_with_state(
+            state.org.clone(),
+            resolve_chain,
+        ))
         .layer(middleware::from_fn_with_state(
             state.identity.clone(),
             resolve_principal,

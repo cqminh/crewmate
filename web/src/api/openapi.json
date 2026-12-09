@@ -460,6 +460,609 @@
         }
       }
     },
+    "/api/chains": {
+      "get": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Chuỗi tôi là thành viên (kể cả chuỗi đang bị khoá, để hiện trạng thái).",
+        "operationId": "list_chains",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChainSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Tạo chuỗi + chi nhánh đầu + mình làm chủ, trong 1 transaction.\nCùng `request_id` gửi lại → trả chuỗi đã tạo (200), không tạo thêm.",
+        "operationId": "create_chain",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateChainInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Đã tạo trước đó với cùng request_id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChainSummary"
+                }
+              }
+            }
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChainSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}": {
+      "get": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Chuỗi + quyền của tôi + menu tôi được thấy.",
+        "operationId": "get_chain",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChainDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Sửa tên / số điện thoại chuỗi (chỉ chủ chuỗi).",
+        "operationId": "update_chain",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateChainInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChainSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/branches": {
+      "get": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Chi nhánh trong phạm vi của tôi (gồm cả chi nhánh đã đóng).",
+        "operationId": "list_branches",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BranchView"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Thêm chi nhánh (chỉ chủ chuỗi).",
+        "operationId": "create_branch",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BranchInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BranchView"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/branches/{branch_id}": {
+      "patch": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Sửa chi nhánh (chỉ chủ chuỗi).",
+        "operationId": "update_branch",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/BranchId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BranchInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BranchView"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/branches/{branch_id}/close": {
+      "post": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Đóng chi nhánh (chỉ chủ chuỗi). Phải còn ít nhất 1 chi nhánh đang mở.",
+        "operationId": "close_branch",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/BranchId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BranchView"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/branches/{branch_id}/reopen": {
+      "post": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Mở lại chi nhánh đã đóng (chỉ chủ chuỗi).",
+        "operationId": "reopen_branch",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/BranchId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BranchView"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
@@ -517,10 +1120,218 @@
           }
         }
       }
+    },
+    "/api/niches": {
+      "get": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Ngách để chọn lúc tạo chuỗi.",
+        "operationId": "list_niches",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Niche"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "BranchId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "Chi nhánh thuộc 1 chuỗi."
+      },
+      "BranchInput": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "opening_hours": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DayHours"
+            },
+            "description": "7 ngày, thứ Hai → Chủ nhật. Bỏ trống = 8:00–21:00 mọi ngày."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "BranchStatus": {
+        "type": "string",
+        "enum": [
+          "open",
+          "closed"
+        ]
+      },
+      "BranchView": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "address",
+          "opening_hours",
+          "status",
+          "created_at"
+        ],
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "$ref": "#/components/schemas/BranchId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "opening_hours": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayHours"
+            },
+            "description": "7 ngày, thứ Hai → Chủ nhật."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/BranchStatus"
+          }
+        }
+      },
+      "ChainDetail": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "niche_key",
+          "niche_name",
+          "status",
+          "created_at",
+          "me",
+          "menus"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ChainId"
+          },
+          "me": {
+            "$ref": "#/components/schemas/MyMembership"
+          },
+          "menus": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MenuView"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "niche_key": {
+            "type": "string"
+          },
+          "niche_name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/ChainStatus"
+          }
+        }
+      },
+      "ChainId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "Chuỗi (= workspace). Đơn vị tách dữ liệu."
+      },
+      "ChainStatus": {
+        "type": "string",
+        "enum": [
+          "active",
+          "locked"
+        ]
+      },
+      "ChainSummary": {
+        "type": "object",
+        "description": "1 dòng trong danh sách chuỗi của tôi (nút đổi chuỗi, màn chọn chuỗi).",
+        "required": [
+          "id",
+          "name",
+          "status",
+          "is_owner",
+          "branch_count"
+        ],
+        "properties": {
+          "branch_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Số chi nhánh đang mở."
+          },
+          "id": {
+            "$ref": "#/components/schemas/ChainId"
+          },
+          "is_owner": {
+            "type": "boolean",
+            "description": "Tôi là chủ chuỗi này."
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ChainStatus"
+          }
+        }
+      },
       "ChangePasswordInput": {
         "type": "object",
         "required": [
@@ -542,6 +1353,61 @@
           "verify",
           "reset"
         ]
+      },
+      "CreateChainInput": {
+        "type": "object",
+        "required": [
+          "request_id",
+          "name",
+          "niche_key",
+          "branch"
+        ],
+        "properties": {
+          "branch": {
+            "$ref": "#/components/schemas/BranchInput",
+            "description": "Chi nhánh đầu tiên."
+          },
+          "name": {
+            "type": "string"
+          },
+          "niche_key": {
+            "type": "string"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Web tạo 1 lần mỗi khi mở màn tạo chuỗi. Gửi lại cùng giá trị (bấm 2 lần, mạng chập chờn) → vẫn 1 chuỗi."
+          }
+        }
+      },
+      "DayHours": {
+        "type": "object",
+        "description": "Giờ mở cửa 1 ngày (giờ Việt Nam). Chưa hỗ trợ mở qua nửa đêm.",
+        "required": [
+          "closed",
+          "open",
+          "close"
+        ],
+        "properties": {
+          "close": {
+            "type": "string",
+            "description": "Giờ đóng, dạng `HH:MM` (`24:00` = tới nửa đêm)."
+          },
+          "closed": {
+            "type": "boolean",
+            "description": "Nghỉ cả ngày."
+          },
+          "open": {
+            "type": "string",
+            "description": "Giờ mở, dạng `HH:MM`."
+          }
+        }
       },
       "ErrorBody": {
         "type": "object",
@@ -588,6 +1454,14 @@
           }
         }
       },
+      "Level": {
+        "type": "string",
+        "description": "Mức quyền trên 1 menu. Không có quyền = không thấy menu.",
+        "enum": [
+          "view",
+          "edit"
+        ]
+      },
       "LoginInput": {
         "type": "object",
         "required": [
@@ -614,6 +1488,31 @@
           }
         }
       },
+      "MemberId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "Thành viên của chuỗi: người hoặc agent."
+      },
+      "MenuView": {
+        "type": "object",
+        "description": "Menu tôi được thấy, theo thứ tự hiện trên thanh bên.",
+        "required": [
+          "key",
+          "label",
+          "level"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level"
+          }
+        }
+      },
       "MessageResponse": {
         "type": "object",
         "required": [
@@ -621,6 +1520,78 @@
         ],
         "properties": {
           "message": {
+            "type": "string"
+          }
+        }
+      },
+      "MyMembership": {
+        "type": "object",
+        "description": "Quyền của tôi trong chuỗi.",
+        "required": [
+          "member_id",
+          "is_owner",
+          "all_branches",
+          "branch_ids",
+          "permissions"
+        ],
+        "properties": {
+          "all_branches": {
+            "type": "boolean",
+            "description": "Mọi chi nhánh (kể cả chi nhánh mở sau này)."
+          },
+          "branch_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BranchId"
+            },
+            "description": "Chi nhánh được vào khi `all_branches = false`."
+          },
+          "is_owner": {
+            "type": "boolean"
+          },
+          "member_id": {
+            "$ref": "#/components/schemas/MemberId"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionView"
+            },
+            "description": "Chủ chuỗi: rỗng (có mọi quyền)."
+          }
+        }
+      },
+      "Niche": {
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "summary"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string",
+            "description": "1 câu mô tả cho thẻ chọn ngách."
+          }
+        }
+      },
+      "PermissionView": {
+        "type": "object",
+        "required": [
+          "menu",
+          "level"
+        ],
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/Level"
+          },
+          "menu": {
             "type": "string"
           }
         }
@@ -730,6 +1701,24 @@
           "admin"
         ]
       },
+      "UpdateChainInput": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Bỏ trống = xoá số điện thoại."
+          }
+        }
+      },
       "UserId": {
         "type": "string",
         "format": "uuid",
@@ -784,6 +1773,10 @@
     {
       "name": "auth",
       "description": "Tài khoản, đăng nhập, phiên"
+    },
+    {
+      "name": "org",
+      "description": "Chuỗi, chi nhánh, thành viên, quyền"
     }
   ]
 }

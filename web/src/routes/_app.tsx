@@ -29,8 +29,8 @@ function AppLayout() {
   return (
     <div className="min-h-svh">
       <header className="border-b">
-        <div className="mx-auto flex h-14 max-w-5xl items-center gap-4 px-4">
-          <Link to="/" className="font-semibold tracking-tight">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
+          <Link to="/" search={{ pick: true }} className="font-semibold tracking-tight">
             Crewmate
           </Link>
           <div className="ml-auto flex items-center gap-2">
@@ -47,7 +47,7 @@ function AppLayout() {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl p-4 md:p-6">
+      <main className="mx-auto max-w-6xl p-4 md:p-6">
         <Outlet />
       </main>
     </div>

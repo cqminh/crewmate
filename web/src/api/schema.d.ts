@@ -174,6 +174,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chuỗi tôi là thành viên (kể cả chuỗi đang bị khoá, để hiện trạng thái). */
+        get: operations["list_chains"];
+        put?: never;
+        /**
+         * Tạo chuỗi + chi nhánh đầu + mình làm chủ, trong 1 transaction.
+         *     Cùng `request_id` gửi lại → trả chuỗi đã tạo (200), không tạo thêm.
+         */
+        post: operations["create_chain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chuỗi + quyền của tôi + menu tôi được thấy. */
+        get: operations["get_chain"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Sửa tên / số điện thoại chuỗi (chỉ chủ chuỗi). */
+        patch: operations["update_chain"];
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chi nhánh trong phạm vi của tôi (gồm cả chi nhánh đã đóng). */
+        get: operations["list_branches"];
+        put?: never;
+        /** Thêm chi nhánh (chỉ chủ chuỗi). */
+        post: operations["create_branch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/branches/{branch_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Sửa chi nhánh (chỉ chủ chuỗi). */
+        patch: operations["update_branch"];
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/branches/{branch_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Đóng chi nhánh (chỉ chủ chuỗi). Phải còn ít nhất 1 chi nhánh đang mở. */
+        post: operations["close_branch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/branches/{branch_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mở lại chi nhánh đã đóng (chỉ chủ chuỗi). */
+        post: operations["reopen_branch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -208,16 +316,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/niches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ngách để chọn lúc tạo chuỗi. */
+        get: operations["list_niches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Format: uuid
+         * @description Chi nhánh thuộc 1 chuỗi.
+         */
+        BranchId: string;
+        BranchInput: {
+            address?: string;
+            name: string;
+            /** @description 7 ngày, thứ Hai → Chủ nhật. Bỏ trống = 8:00–21:00 mọi ngày. */
+            opening_hours?: components["schemas"]["DayHours"][] | null;
+            phone?: string | null;
+        };
+        /** @enum {string} */
+        BranchStatus: "open" | "closed";
+        BranchView: {
+            address: string;
+            /** Format: date-time */
+            created_at: string;
+            id: components["schemas"]["BranchId"];
+            name: string;
+            /** @description 7 ngày, thứ Hai → Chủ nhật. */
+            opening_hours: components["schemas"]["DayHours"][];
+            phone?: string | null;
+            status: components["schemas"]["BranchStatus"];
+        };
+        ChainDetail: {
+            /** Format: date-time */
+            created_at: string;
+            id: components["schemas"]["ChainId"];
+            me: components["schemas"]["MyMembership"];
+            menus: components["schemas"]["MenuView"][];
+            name: string;
+            niche_key: string;
+            niche_name: string;
+            phone?: string | null;
+            status: components["schemas"]["ChainStatus"];
+        };
+        /**
+         * Format: uuid
+         * @description Chuỗi (= workspace). Đơn vị tách dữ liệu.
+         */
+        ChainId: string;
+        /** @enum {string} */
+        ChainStatus: "active" | "locked";
+        /** @description 1 dòng trong danh sách chuỗi của tôi (nút đổi chuỗi, màn chọn chuỗi). */
+        ChainSummary: {
+            /**
+             * Format: int64
+             * @description Số chi nhánh đang mở.
+             */
+            branch_count: number;
+            id: components["schemas"]["ChainId"];
+            /** @description Tôi là chủ chuỗi này. */
+            is_owner: boolean;
+            name: string;
+            status: components["schemas"]["ChainStatus"];
+        };
         ChangePasswordInput: {
             current_password: components["schemas"]["SecretString"];
             new_password: components["schemas"]["SecretString"];
         };
         /** @enum {string} */
         CodePurpose: "verify" | "reset";
+        CreateChainInput: {
+            /** @description Chi nhánh đầu tiên. */
+            branch: components["schemas"]["BranchInput"];
+            name: string;
+            niche_key: string;
+            phone?: string | null;
+            /**
+             * Format: uuid
+             * @description Web tạo 1 lần mỗi khi mở màn tạo chuỗi. Gửi lại cùng giá trị (bấm 2 lần, mạng chập chờn) → vẫn 1 chuỗi.
+             */
+            request_id: string;
+        };
+        /** @description Giờ mở cửa 1 ngày (giờ Việt Nam). Chưa hỗ trợ mở qua nửa đêm. */
+        DayHours: {
+            /** @description Giờ đóng, dạng `HH:MM` (`24:00` = tới nửa đêm). */
+            close: string;
+            /** @description Nghỉ cả ngày. */
+            closed: boolean;
+            /** @description Giờ mở, dạng `HH:MM`. */
+            open: string;
+        };
         /** @description Thân lỗi trả về web: `{ "error": "<mã>", "message": "<tiếng Việt>" }`. */
         ErrorBody: {
             /** @description Mã lỗi ổn định để web xử lý (vd `not_found`, `forbidden`). */
@@ -233,6 +436,11 @@ export interface components {
             status: string;
             version: string;
         };
+        /**
+         * @description Mức quyền trên 1 menu. Không có quyền = không thấy menu.
+         * @enum {string}
+         */
+        Level: "view" | "edit";
         LoginInput: {
             email: string;
             password: components["schemas"]["SecretString"];
@@ -240,8 +448,40 @@ export interface components {
         MeResponse: {
             user: components["schemas"]["UserView"];
         };
+        /**
+         * Format: uuid
+         * @description Thành viên của chuỗi: người hoặc agent.
+         */
+        MemberId: string;
+        /** @description Menu tôi được thấy, theo thứ tự hiện trên thanh bên. */
+        MenuView: {
+            key: string;
+            label: string;
+            level: components["schemas"]["Level"];
+        };
         MessageResponse: {
             message: string;
+        };
+        /** @description Quyền của tôi trong chuỗi. */
+        MyMembership: {
+            /** @description Mọi chi nhánh (kể cả chi nhánh mở sau này). */
+            all_branches: boolean;
+            /** @description Chi nhánh được vào khi `all_branches = false`. */
+            branch_ids: components["schemas"]["BranchId"][];
+            is_owner: boolean;
+            member_id: components["schemas"]["MemberId"];
+            /** @description Chủ chuỗi: rỗng (có mọi quyền). */
+            permissions: components["schemas"]["PermissionView"][];
+        };
+        Niche: {
+            key: string;
+            name: string;
+            /** @description 1 câu mô tả cho thẻ chọn ngách. */
+            summary: string;
+        };
+        PermissionView: {
+            level: components["schemas"]["Level"];
+            menu: string;
         };
         RegisterInput: {
             email: string;
@@ -277,6 +517,11 @@ export interface components {
         };
         /** @enum {string} */
         SystemRole: "user" | "admin";
+        UpdateChainInput: {
+            name: string;
+            /** @description Bỏ trống = xoá số điện thoại. */
+            phone?: string | null;
+        };
         /**
          * Format: uuid
          * @description Tài khoản đăng nhập.
@@ -687,6 +932,467 @@ export interface operations {
             };
         };
     };
+    list_chains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChainSummary"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_chain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateChainInput"];
+            };
+        };
+        responses: {
+            /** @description Đã tạo trước đó với cùng request_id */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChainSummary"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChainSummary"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_chain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChainDetail"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_chain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateChainInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChainSummary"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_branches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchView"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_branch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BranchInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchView"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_branch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                branch_id: components["schemas"]["BranchId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BranchInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchView"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    close_branch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                branch_id: components["schemas"]["BranchId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchView"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reopen_branch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                branch_id: components["schemas"]["BranchId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchView"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     health: {
         parameters: {
             query?: never;
@@ -729,6 +1435,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_niches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Niche"][];
                 };
             };
             401: {

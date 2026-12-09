@@ -1,0 +1,444 @@
+//! API chuỗi: ngách, danh sách chuỗi của tôi, tạo chuỗi, xem / sửa chuỗi.
+
+use axum::{Json, extract::State, http::StatusCode};
+use chrono::{DateTime, Utc};
+use crewmate_audit::{self as audit, Actor, Event};
+use crewmate_identity::CurrentUser;
+use crewmate_kernel::{
+    ApiError, ApiResult,
+    error::ErrorBody,
+    http::ClientInfo,
+    ids::{BranchId, ChainId, MemberId, UserId},
+    ratelimit::{self, Limit},
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value, json};
+use sqlx::{PgPool, types::Json as DbJson};
+use utoipa::ToSchema;
+use uuid::Uuid;
+
+use crate::{
+    ChainCtx, Level, Org,
+    branches::BranchInput,
+    menu::{self, Menu},
+    niche::{self, Niche},
+    validate,
+};
+
+/// SQL danh sách chuỗi của 1 người (`$1` = user). Macro để ghép bằng `concat!` (SQL vẫn là hằng lúc biên dịch).
+macro_rules! summary_sql {
+    () => {
+        "SELECT c.id, c.name, c.status, m.is_owner,
+            (SELECT count(*) FROM branches b WHERE b.chain_id = c.id AND b.status = 'open') AS branch_count
+         FROM members m JOIN chains c ON c.id = m.chain_id
+         WHERE m.user_id = $1 AND m.kind = 'human' AND m.status = 'active'"
+    };
+}
+
+/// Tạo chuỗi: tối đa 10 lần / giờ / người.
+const CREATE_PER_USER: Limit = Limit::new(10, 3600);
+/// Số chuỗi 1 người được làm chủ (chặn tạo tràn lan; nâng khi có gói cước).
+const MAX_OWNED_CHAINS: i64 = 20;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum ChainStatus {
+    Active,
+    /// Admin đã khoá: mọi API của chuỗi trả 423.
+    Locked,
+}
+
+impl ChainStatus {
+    fn from_db(s: &str) -> Self {
+        if s == "locked" {
+            Self::Locked
+        } else {
+            Self::Active
+        }
+    }
+}
+
+/// 1 dòng trong danh sách chuỗi của tôi (nút đổi chuỗi, màn chọn chuỗi).
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ChainSummary {
+    pub id: ChainId,
+    pub name: String,
+    pub status: ChainStatus,
+    /// Tôi là chủ chuỗi này.
+    pub is_owner: bool,
+    /// Số chi nhánh đang mở.
+    pub branch_count: i64,
+}
+
+#[derive(sqlx::FromRow)]
+struct SummaryRow {
+    id: ChainId,
+    name: String,
+    status: String,
+    is_owner: bool,
+    branch_count: i64,
+}
+
+impl From<SummaryRow> for ChainSummary {
+    fn from(r: SummaryRow) -> Self {
+        Self {
+            id: r.id,
+            name: r.name,
+            status: ChainStatus::from_db(&r.status),
+            is_owner: r.is_owner,
+            branch_count: r.branch_count,
+        }
+    }
+}
+
+#[derive(Deserialize, ToSchema)]
+pub struct CreateChainInput {
+    /// Web tạo 1 lần mỗi khi mở màn tạo chuỗi. Gửi lại cùng giá trị (bấm 2 lần, mạng chập chờn) → vẫn 1 chuỗi.
+    pub request_id: Uuid,
+    pub name: String,
+    pub phone: Option<String>,
+    pub niche_key: String,
+    /// Chi nhánh đầu tiên.
+    pub branch: BranchInput,
+}
+
+#[derive(Deserialize, ToSchema)]
+pub struct UpdateChainInput {
+    pub name: String,
+    /// Bỏ trống = xoá số điện thoại.
+    pub phone: Option<String>,
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct PermissionView {
+    pub menu: String,
+    pub level: Level,
+}
+
+/// Quyền của tôi trong chuỗi.
+#[derive(Serialize, ToSchema)]
+pub struct MyMembership {
+    pub member_id: MemberId,
+    pub is_owner: bool,
+    /// Mọi chi nhánh (kể cả chi nhánh mở sau này).
+    pub all_branches: bool,
+    /// Chi nhánh được vào khi `all_branches = false`.
+    pub branch_ids: Vec<BranchId>,
+    /// Chủ chuỗi: rỗng (có mọi quyền).
+    pub permissions: Vec<PermissionView>,
+}
+
+/// Menu tôi được thấy, theo thứ tự hiện trên thanh bên.
+#[derive(Serialize, ToSchema)]
+pub struct MenuView {
+    pub key: String,
+    pub label: String,
+    pub level: Level,
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct ChainDetail {
+    pub id: ChainId,
+    pub name: String,
+    pub phone: Option<String>,
+    pub niche_key: String,
+    pub niche_name: String,
+    pub status: ChainStatus,
+    pub created_at: DateTime<Utc>,
+    pub me: MyMembership,
+    pub menus: Vec<MenuView>,
+}
+
+#[derive(sqlx::FromRow)]
+struct ChainRow {
+    id: ChainId,
+    name: String,
+    phone: Option<String>,
+    niche_key: String,
+    status: String,
+    created_at: DateTime<Utc>,
+}
+
+// ---------- Handler ----------
+
+/// Ngách để chọn lúc tạo chuỗi.
+#[utoipa::path(get, path = "/api/niches", tag = "org",
+    responses((status = 200, body = Vec<Niche>), (status = 401, body = ErrorBody)))]
+pub async fn list_niches() -> Json<&'static [Niche]> {
+    Json(niche::NICHES)
+}
+
+/// Chuỗi tôi là thành viên (kể cả chuỗi đang bị khoá, để hiện trạng thái).
+#[utoipa::path(get, path = "/api/chains", tag = "org",
+    responses((status = 200, body = Vec<ChainSummary>), (status = 401, body = ErrorBody)))]
+pub async fn list_chains(
+    State(org): State<Org>,
+    user: CurrentUser,
+) -> ApiResult<Json<Vec<ChainSummary>>> {
+    let rows: Vec<SummaryRow> = sqlx::query_as(concat!(summary_sql!(), " ORDER BY c.created_at"))
+        .bind(user.user_id)
+        .fetch_all(org.db())
+        .await?;
+    Ok(Json(rows.into_iter().map(Into::into).collect()))
+}
+
+async fn summary(db: &PgPool, user_id: UserId, chain_id: ChainId) -> ApiResult<ChainSummary> {
+    let row: Option<SummaryRow> = sqlx::query_as(concat!(summary_sql!(), " AND c.id = $2"))
+        .bind(user_id)
+        .bind(chain_id)
+        .fetch_optional(db)
+        .await?;
+    row.map(Into::into).ok_or_else(ApiError::not_found)
+}
+
+/// Tạo chuỗi + chi nhánh đầu + mình làm chủ, trong 1 transaction.
+/// Cùng `request_id` gửi lại → trả chuỗi đã tạo (200), không tạo thêm.
+#[utoipa::path(post, path = "/api/chains", tag = "org", request_body = CreateChainInput,
+    responses((status = 201, body = ChainSummary), (status = 200, body = ChainSummary, description = "Đã tạo trước đó với cùng request_id"),
+        (status = 400, body = ErrorBody), (status = 401, body = ErrorBody), (status = 409, body = ErrorBody), (status = 429, body = ErrorBody)))]
+pub async fn create_chain(
+    State(org): State<Org>,
+    client: ClientInfo,
+    user: CurrentUser,
+    Json(input): Json<CreateChainInput>,
+) -> ApiResult<(StatusCode, Json<ChainSummary>)> {
+    let db = org.db();
+    if let Some(id) = created_with(db, user.user_id, input.request_id).await? {
+        return Ok((StatusCode::OK, Json(summary(db, user.user_id, id).await?)));
+    }
+
+    let name = validate::text(&input.name, "Tên chuỗi", 100, true)?;
+    let phone = validate::phone(input.phone.as_deref())?;
+    let niche = niche::find(&input.niche_key)
+        .ok_or_else(|| ApiError::bad_request("invalid_niche", "Ngách không hợp lệ."))?;
+    let branch = input.branch.validate()?;
+
+    ratelimit::hit(
+        db,
+        &format!("chain-create:user:{}", user.user_id),
+        CREATE_PER_USER,
+    )
+    .await?;
+    let owned: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM members WHERE user_id = $1 AND is_owner AND status = 'active'",
+    )
+    .bind(user.user_id)
+    .fetch_one(db)
+    .await?;
+    if owned >= MAX_OWNED_CHAINS {
+        return Err(ApiError::conflict(
+            "too_many_chains",
+            format!("Mỗi tài khoản làm chủ tối đa {MAX_OWNED_CHAINS} chuỗi."),
+        ));
+    }
+
+    let chain_id = ChainId::new();
+    let mut tx = db.begin().await?;
+    let inserted = sqlx::query(
+        "INSERT INTO chains (id, name, phone, niche_key, created_by, create_request_id)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (created_by, create_request_id) DO NOTHING",
+    )
+    .bind(chain_id)
+    .bind(&name)
+    .bind(&phone)
+    .bind(niche.key)
+    .bind(user.user_id)
+    .bind(input.request_id)
+    .execute(&mut *tx)
+    .await?
+    .rows_affected();
+    if inserted == 0 {
+        // 2 request cùng request_id chạy song song: request kia đã tạo xong.
+        tx.rollback().await?;
+        let id = created_with(db, user.user_id, input.request_id)
+            .await?
+            .ok_or_else(ApiError::not_found)?;
+        return Ok((StatusCode::OK, Json(summary(db, user.user_id, id).await?)));
+    }
+
+    let branch_id = BranchId::new();
+    sqlx::query(
+        "INSERT INTO branches (id, chain_id, name, address, phone, opening_hours)
+         VALUES ($1, $2, $3, $4, $5, $6)",
+    )
+    .bind(branch_id)
+    .bind(chain_id)
+    .bind(&branch.name)
+    .bind(&branch.address)
+    .bind(&branch.phone)
+    .bind(DbJson(&branch.opening_hours))
+    .execute(&mut *tx)
+    .await?;
+
+    let owner_id = MemberId::new();
+    sqlx::query(
+        "INSERT INTO members (id, chain_id, kind, user_id, display_name, is_owner, all_branches, created_by)
+         VALUES ($1, $2, 'human', $3, $4, true, true, $3)",
+    )
+    .bind(owner_id)
+    .bind(chain_id)
+    .bind(user.user_id)
+    .bind(&user.name)
+    .execute(&mut *tx)
+    .await?;
+
+    for (role_name, all_branches, perms) in default_roles() {
+        sqlx::query(
+            "INSERT INTO role_templates (id, chain_id, name, all_branches, permissions)
+             VALUES ($1, $2, $3, $4, $5)",
+        )
+        .bind(Uuid::now_v7())
+        .bind(chain_id)
+        .bind(role_name)
+        .bind(all_branches)
+        .bind(perms)
+        .execute(&mut *tx)
+        .await?;
+    }
+
+    audit::record(
+        &mut *tx,
+        Event::new(Actor::User(user.user_id), "chain.create")
+            .chain(chain_id)
+            .target("chain", chain_id.0)
+            .changes(json!({
+                "name": name,
+                "niche": niche.key,
+                "first_branch": { "id": branch_id, "name": branch.name },
+            }))
+            .ip(client.ip_string()),
+    )
+    .await?;
+    tx.commit().await?;
+
+    Ok((
+        StatusCode::CREATED,
+        Json(summary(db, user.user_id, chain_id).await?),
+    ))
+}
+
+async fn created_with(
+    db: &PgPool,
+    user_id: UserId,
+    request_id: Uuid,
+) -> sqlx::Result<Option<ChainId>> {
+    sqlx::query_scalar("SELECT id FROM chains WHERE created_by = $1 AND create_request_id = $2")
+        .bind(user_id)
+        .bind(request_id)
+        .fetch_optional(db)
+        .await
+}
+
+/// Vai mẫu có sẵn khi tạo chuỗi: (tên, mọi chi nhánh, quyền theo menu).
+fn default_roles() -> [(&'static str, bool, Value); 2] {
+    let grant = |level: fn(&Menu) -> Level| -> Value {
+        let map: Map<String, Value> = menu::all()
+            .iter()
+            .filter(|m| !m.owner_only)
+            .map(|m| (m.key.to_owned(), Value::from(level(m).as_str())))
+            .collect();
+        Value::Object(map)
+    };
+    [
+        ("Quản lý", true, grant(|_| Level::Edit)),
+        // Hộp thư khách + Khách hàng `sửa`: thêm khi 2 menu đó có (đặc tả mục 5).
+        ("Nhân viên", false, grant(|_| Level::View)),
+    ]
+}
+
+/// Chuỗi + quyền của tôi + menu tôi được thấy.
+#[utoipa::path(get, path = "/api/chains/{chain_id}", tag = "org",
+    params(("chain_id" = ChainId, Path)),
+    responses((status = 200, body = ChainDetail), (status = 401, body = ErrorBody), (status = 404, body = ErrorBody), (status = 423, body = ErrorBody)))]
+pub async fn get_chain(State(org): State<Org>, ctx: ChainCtx) -> ApiResult<Json<ChainDetail>> {
+    let row: ChainRow = sqlx::query_as(
+        "SELECT id, name, phone, niche_key, status, created_at FROM chains WHERE id = $1",
+    )
+    .bind(ctx.chain_id)
+    .fetch_one(org.db())
+    .await?;
+
+    let mut permissions: Vec<PermissionView> = ctx
+        .permissions()
+        .filter(|(k, _)| ctx.level(k).is_some())
+        .map(|(k, level)| PermissionView {
+            menu: k.to_owned(),
+            level,
+        })
+        .collect();
+    permissions.sort_by(|a, b| a.menu.cmp(&b.menu));
+    let menus = menu::all()
+        .iter()
+        .filter_map(|m| {
+            ctx.level(m.key).map(|level| MenuView {
+                key: m.key.into(),
+                label: m.label.into(),
+                level,
+            })
+        })
+        .collect();
+
+    Ok(Json(ChainDetail {
+        id: row.id,
+        name: row.name,
+        phone: row.phone,
+        niche_name: niche::find(&row.niche_key)
+            .map_or_else(|| row.niche_key.clone(), |n| n.name.to_owned()),
+        niche_key: row.niche_key,
+        status: ChainStatus::from_db(&row.status),
+        created_at: row.created_at,
+        me: MyMembership {
+            member_id: ctx.member_id,
+            is_owner: ctx.is_owner,
+            all_branches: ctx.is_owner || ctx.all_branches,
+            branch_ids: ctx.branch_ids.clone(),
+            permissions,
+        },
+        menus,
+    }))
+}
+
+/// Sửa tên / số điện thoại chuỗi (chỉ chủ chuỗi).
+#[utoipa::path(patch, path = "/api/chains/{chain_id}", tag = "org",
+    params(("chain_id" = ChainId, Path)), request_body = UpdateChainInput,
+    responses((status = 200, body = ChainSummary), (status = 400, body = ErrorBody), (status = 403, body = ErrorBody), (status = 404, body = ErrorBody), (status = 423, body = ErrorBody)))]
+pub async fn update_chain(
+    State(org): State<Org>,
+    client: ClientInfo,
+    ctx: ChainCtx,
+    Json(input): Json<UpdateChainInput>,
+) -> ApiResult<Json<ChainSummary>> {
+    ctx.require_owner()?;
+    let name = validate::text(&input.name, "Tên chuỗi", 100, true)?;
+    let phone = validate::phone(input.phone.as_deref())?;
+    let db = org.db();
+
+    let mut tx = db.begin().await?;
+    let before: (String, Option<String>) =
+        sqlx::query_as("SELECT name, phone FROM chains WHERE id = $1 FOR UPDATE")
+            .bind(ctx.chain_id)
+            .fetch_one(&mut *tx)
+            .await?;
+    sqlx::query("UPDATE chains SET name = $2, phone = $3, updated_at = now() WHERE id = $1")
+        .bind(ctx.chain_id)
+        .bind(&name)
+        .bind(&phone)
+        .execute(&mut *tx)
+        .await?;
+    audit::record(
+        &mut *tx,
+        Event::new(Actor::Member(ctx.member_id.0), "chain.update")
+            .chain(ctx.chain_id)
+            .target("chain", ctx.chain_id.0)
+            .changes(json!({
+                "before": { "name": before.0, "phone": before.1 },
+                "after": { "name": name, "phone": phone },
+            }))
+            .ip(client.ip_string()),
+    )
+    .await?;
+    tx.commit().await?;
+
+    Ok(Json(summary(db, ctx.user_id, ctx.chain_id).await?))
+}

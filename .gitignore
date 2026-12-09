@@ -22,3 +22,6 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Bộ nhớ tạm của TanStack Router (sinh khi build)
+web/.tanstack/

@@ -1,0 +1,8 @@
+[package]
+name = "crewmate-commerce"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+crewmate-apps.workspace = true

@@ -9,12 +9,12 @@
 mod access;
 mod branches;
 mod chains;
+pub mod core_apps;
 mod ctx;
+mod installs;
 mod invitations;
 mod mails;
 mod members;
-pub mod menu;
-pub mod niche;
 mod roles;
 mod validate;
 
@@ -24,6 +24,7 @@ use axum::{
     extract::FromRef,
     routing::{delete, get, patch, post},
 };
+use crewmate_apps::Catalog;
 use crewmate_identity::{Access, ApiRouter};
 use crewmate_kernel::mail::Mailer;
 use sqlx::{PgPool, migrate::Migrator};
@@ -36,6 +37,7 @@ pub use chains::{
     UpdateChainInput,
 };
 pub use ctx::{ChainCtx, Level, chain_locked, resolve_chain};
+pub use installs::{AppStatus, AppsChanged, ChainAppView};
 pub use invitations::{
     AcceptedInvitation, CreateInvitationInput, InvitationPreview, InvitationStatus, InvitationView,
     SentInvitation,
@@ -55,15 +57,27 @@ struct Inner {
     mailer: Arc<Mailer>,
     /// Địa chỉ web để chèn link vào email (trống khi dev chưa có).
     app_url: Option<String>,
+    catalog: Arc<Catalog>,
 }
 
 impl Org {
-    pub fn new(db: PgPool, mailer: Arc<Mailer>, app_url: Option<String>) -> Self {
+    pub fn new(
+        db: PgPool,
+        mailer: Arc<Mailer>,
+        app_url: Option<String>,
+        catalog: Arc<Catalog>,
+    ) -> Self {
         Self(Arc::new(Inner {
             db,
             mailer,
             app_url,
+            catalog,
         }))
+    }
+
+    /// Danh mục app + ngách của cả hệ thống.
+    pub fn catalog(&self) -> &Arc<Catalog> {
+        &self.0.catalog
     }
 
     pub fn db(&self) -> &PgPool {
@@ -85,7 +99,8 @@ where
     Org: FromRef<S>,
 {
     ApiRouter::new()
-        .route("/niches", Access::User, get(chains::list_niches))
+        .route("/niches", Access::User, get(installs::list_niches))
+        .route("/apps", Access::User, get(installs::list_apps))
         .route(
             "/chains",
             Access::User,
@@ -115,6 +130,21 @@ where
             "/chains/{chain_id}/branches/{branch_id}/reopen",
             Access::Chain,
             post(branches::reopen_branch),
+        )
+        .route(
+            "/chains/{chain_id}/apps",
+            Access::Chain,
+            get(installs::list_chain_apps),
+        )
+        .route(
+            "/chains/{chain_id}/apps/{app_id}/install",
+            Access::Chain,
+            post(installs::install_app),
+        )
+        .route(
+            "/chains/{chain_id}/apps/{app_id}/disable",
+            Access::Chain,
+            post(installs::disable_app),
         )
         .route(
             "/chains/{chain_id}/members",
@@ -176,7 +206,11 @@ where
 #[derive(OpenApi)]
 #[openapi(
     paths(
-        chains::list_niches,
+        installs::list_niches,
+        installs::list_apps,
+        installs::list_chain_apps,
+        installs::install_app,
+        installs::disable_app,
         chains::list_chains,
         chains::create_chain,
         chains::get_chain,

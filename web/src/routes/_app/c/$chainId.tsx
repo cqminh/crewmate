@@ -35,17 +35,18 @@ function ChainLayout() {
           <NavLink to="/c/$chainId" params={{ chainId }} exact>
             <LayoutDashboard className="size-4" /> Tổng quan
           </NavLink>
-          {chain.menus.map((m) =>
-            m.key === "settings" || m.key === "team" ? (
-              <NavLink key={m.key} to={m.key === "team" ? "/c/$chainId/team" : "/c/$chainId/settings"} params={{ chainId }}>
+          {chain.menus.map((m) => {
+            const to = PAGES[m.key];
+            return to ? (
+              <NavLink key={m.key} to={to} params={{ chainId }}>
                 {m.label}
               </NavLink>
             ) : (
               <NavLink key={m.key} to="/c/$chainId/$" params={{ chainId, _splat: m.key }}>
                 {m.label}
               </NavLink>
-            ),
-          )}
+            );
+          })}
         </nav>
       </aside>
       <section className="min-w-0">
@@ -55,8 +56,15 @@ function ChainLayout() {
   );
 }
 
+/** Menu đã có màn hình riêng. Menu khác → trang "đang xây dựng". */
+const PAGES: Record<string, "/c/$chainId/settings" | "/c/$chainId/team" | "/c/$chainId/apps"> = {
+  settings: "/c/$chainId/settings",
+  team: "/c/$chainId/team",
+  apps: "/c/$chainId/apps",
+};
+
 function NavLink(props: {
-  to: "/c/$chainId" | "/c/$chainId/settings" | "/c/$chainId/team" | "/c/$chainId/$";
+  to: "/c/$chainId" | "/c/$chainId/settings" | "/c/$chainId/team" | "/c/$chainId/apps" | "/c/$chainId/$";
   params: { chainId: string; _splat?: string };
   exact?: boolean;
   children: React.ReactNode;

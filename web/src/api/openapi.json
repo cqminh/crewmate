@@ -9,6 +9,38 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/apps": {
+      "get": {
+        "tags": [
+          "apps"
+        ],
+        "summary": "Danh mục app của hệ thống (theo thứ tự phụ thuộc).",
+        "operationId": "list_apps",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AppManifest"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/forgot": {
       "post": {
         "tags": [
@@ -712,6 +744,197 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/apps": {
+      "get": {
+        "tags": [
+          "apps"
+        ],
+        "summary": "Trạng thái mọi app của chuỗi (chỉ chủ chuỗi).",
+        "operationId": "list_chain_apps",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChainAppView"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/apps/{app_id}/disable": {
+      "post": {
+        "tags": [
+          "apps"
+        ],
+        "summary": "Tắt app (chỉ chủ chuỗi). Dữ liệu giữ nguyên, bật lại bằng `install`.\nApp lõi → 409 `core_app`; app đang bật khác cần nó → 409 `app_required`. Đã tắt / chưa cài → 204.",
+        "operationId": "disable_app",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "app_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/apps/{app_id}/install": {
+      "post": {
+        "tags": [
+          "apps"
+        ],
+        "summary": "Cài / bật lại app (chỉ chủ chuỗi). Tự cài kèm app phụ thuộc còn thiếu. App đã bật → `enabled` rỗng.",
+        "operationId": "install_app",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "app_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppsChanged"
                 }
               }
             }
@@ -2208,9 +2431,9 @@
     "/api/niches": {
       "get": {
         "tags": [
-          "org"
+          "apps"
         ],
-        "summary": "Ngách để chọn lúc tạo chuỗi.",
+        "summary": "Ngách để chọn lúc tạo chuỗi, kèm app đánh dấu sẵn.",
         "operationId": "list_niches",
         "responses": {
           "200": {
@@ -2248,6 +2471,78 @@
         "properties": {
           "chain_id": {
             "$ref": "#/components/schemas/ChainId"
+          }
+        }
+      },
+      "AppManifest": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "summary",
+          "description_md",
+          "category",
+          "core",
+          "depends_on",
+          "menus"
+        ],
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/Category"
+          },
+          "core": {
+            "type": "boolean",
+            "description": "App lõi: luôn bật, không gỡ được."
+          },
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description_md": {
+            "type": "string",
+            "description": "Hướng dẫn cài đặt + sử dụng (markdown đơn giản)."
+          },
+          "id": {
+            "type": "string",
+            "description": "\"core.team\", \"commerce.orders\"…"
+          },
+          "menus": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Menu"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string",
+            "description": "1 câu cho thẻ app."
+          }
+        }
+      },
+      "AppStatus": {
+        "type": "string",
+        "enum": [
+          "enabled",
+          "disabled",
+          "not_installed"
+        ]
+      },
+      "AppsChanged": {
+        "type": "object",
+        "description": "Kết quả cài: các app vừa được bật (gồm app phụ thuộc cài kèm), theo thứ tự cài.",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -2332,6 +2627,47 @@
           },
           "status": {
             "$ref": "#/components/schemas/BranchStatus"
+          }
+        }
+      },
+      "Category": {
+        "type": "string",
+        "description": "Nhóm app trong Danh mục app.",
+        "enum": [
+          "core",
+          "sales",
+          "booking",
+          "customer_care",
+          "operations"
+        ]
+      },
+      "ChainAppView": {
+        "type": "object",
+        "description": "Trạng thái 1 app (mọi app trong danh mục) của chuỗi.",
+        "required": [
+          "app_id",
+          "status"
+        ],
+        "properties": {
+          "app_id": {
+            "type": "string"
+          },
+          "changed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "installed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AppStatus"
           }
         }
       },
@@ -2458,6 +2794,16 @@
           "branch"
         ],
         "properties": {
+          "app_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "App (ngoài app lõi) muốn cài; app phụ thuộc tự cài kèm. Bỏ trống = app của ngách."
+          },
           "branch": {
             "$ref": "#/components/schemas/BranchInput",
             "description": "Chi nhánh đầu tiên."
@@ -2800,6 +3146,27 @@
           }
         }
       },
+      "Menu": {
+        "type": "object",
+        "description": "Menu = đơn vị phân quyền (không thấy / xem / sửa). `key` duy nhất trong cả danh mục.",
+        "required": [
+          "key",
+          "label",
+          "owner_only"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "owner_only": {
+            "type": "boolean",
+            "description": "Chỉ chủ chuỗi thấy; không giao được cho ai."
+          }
+        }
+      },
       "MenuView": {
         "type": "object",
         "description": "Menu tôi được thấy, theo thứ tự hiện trên thanh bên.",
@@ -2875,21 +3242,31 @@
       },
       "Niche": {
         "type": "object",
+        "description": "Ngách = cấu hình: app cài sẵn (+ agent mẫu, dữ liệu mẫu khi có). Nằm trong code, không trong DB.",
         "required": [
           "key",
           "name",
-          "summary"
+          "summary",
+          "apps"
         ],
         "properties": {
+          "apps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "App (ngoài app lõi) đánh dấu sẵn khi tạo chuỗi; chủ chuỗi bỏ được."
+          },
           "key": {
-            "type": "string"
+            "type": "string",
+            "description": "\"other\", \"retail\", \"flower\"…"
           },
           "name": {
             "type": "string"
           },
           "summary": {
             "type": "string",
-            "description": "1 câu mô tả cho thẻ chọn ngách."
+            "description": "1 câu cho thẻ chọn ngách."
           }
         }
       },

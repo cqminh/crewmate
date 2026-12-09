@@ -1,0 +1,11 @@
+[package]
+name = "crewmate-apps"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+crewmate-kernel.workspace = true
+serde = { version = "1.0.230", features = ["derive"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres"] }
+utoipa = "6.0.0"

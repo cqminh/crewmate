@@ -2,7 +2,10 @@
 //! middleware [`resolve_chain`] kiểm người gọi là thành viên → tạo [`ChainCtx`];
 //! handler lấy `chain_id` từ `ChainCtx` (không lấy từ URL / body) và gọi `ctx.require(…)`.
 
-use std::collections::HashMap;
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
 use axum::{
     extract::{FromRequestParts, Request, State},
@@ -10,6 +13,7 @@ use axum::{
     middleware::Next,
     response::{IntoResponse, Response},
 };
+use crewmate_apps::Catalog;
 use crewmate_identity::CurrentUser;
 use crewmate_kernel::{
     ApiError, ApiResult,
@@ -19,7 +23,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 use utoipa::ToSchema;
 
-use crate::{Org, menu};
+use crate::Org;
 
 /// Mức quyền trên 1 menu. Không có quyền = không thấy menu.
 #[derive(
@@ -63,15 +67,44 @@ pub struct ChainCtx {
     /// Chi nhánh được vào khi `all_branches = false`.
     pub branch_ids: Vec<BranchId>,
     permissions: HashMap<String, Level>,
+    catalog: Arc<Catalog>,
+    /// App (không lõi) đang bật. App lõi luôn bật.
+    apps: HashSet<String>,
 }
 
 impl ChainCtx {
-    /// Quyền trên menu. Chủ chuỗi: sửa mọi menu. Menu chỉ chủ chuỗi: người khác luôn `None`.
+    pub fn catalog(&self) -> &Arc<Catalog> {
+        &self.catalog
+    }
+
+    /// App có trong danh mục và đang bật cho chuỗi (app lõi: luôn bật).
+    pub fn app_enabled(&self, app_id: &str) -> bool {
+        self.catalog
+            .manifest(app_id)
+            .is_some_and(|m| m.core || self.apps.contains(app_id))
+    }
+
+    /// **Chỗ kiểm duy nhất** "chuỗi có dùng app này không" (sau này kiểm thêm gói cước ở đây).
+    /// API của app đang tắt → 404 như route không tồn tại.
+    pub fn require_app(&self, app_id: &str) -> ApiResult<()> {
+        if self.app_enabled(app_id) {
+            Ok(())
+        } else {
+            Err(ApiError::not_found())
+        }
+    }
+
+    /// Quyền trên menu. Menu của app đang tắt: không ai thấy (quyền vẫn giữ trong DB, bật lại thì có lại).
+    /// Chủ chuỗi: sửa mọi menu. Menu chỉ chủ chuỗi: người khác luôn `None`.
     pub fn level(&self, menu_key: &str) -> Option<Level> {
+        let (app, menu) = self.catalog.menu(menu_key)?;
+        if !self.app_enabled(app.id) {
+            return None;
+        }
         if self.is_owner {
             return Some(Level::Edit);
         }
-        if menu::find(menu_key).is_none_or(|m| m.owner_only) {
+        if menu.owner_only {
             return None;
         }
         self.permissions.get(menu_key).copied()
@@ -166,7 +199,7 @@ pub async fn resolve_chain(State(org): State<Org>, mut req: Request, next: Next)
     else {
         return ApiError::not_found().into_response();
     };
-    match load(org.db(), chain_id, user_id).await {
+    match load(org.db(), org.catalog(), chain_id, user_id).await {
         Ok(Some((_, true))) => chain_locked().into_response(),
         Ok(Some((ctx, false))) => {
             req.extensions_mut().insert(ctx);
@@ -183,16 +216,19 @@ struct MemberRow {
     is_owner: bool,
     all_branches: bool,
     chain_status: String,
+    apps: Vec<String>,
 }
 
 /// Thành viên người đang hoạt động của user trong chuỗi + chuỗi có bị khoá không.
 async fn load(
     db: &PgPool,
+    catalog: &Arc<Catalog>,
     chain_id: ChainId,
     user_id: UserId,
 ) -> sqlx::Result<Option<(ChainCtx, bool)>> {
     let row: Option<MemberRow> = sqlx::query_as(
-        "SELECT m.id AS member_id, m.is_owner, m.all_branches, c.status AS chain_status
+        "SELECT m.id AS member_id, m.is_owner, m.all_branches, c.status AS chain_status,
+            ARRAY(SELECT a.app_id FROM chain_apps a WHERE a.chain_id = c.id AND a.status = 'enabled') AS apps
          FROM members m JOIN chains c ON c.id = m.chain_id
          WHERE m.chain_id = $1 AND m.user_id = $2 AND m.kind = 'human' AND m.status = 'active'",
     )
@@ -235,6 +271,8 @@ async fn load(
             all_branches: row.all_branches,
             branch_ids,
             permissions,
+            catalog: catalog.clone(),
+            apps: row.apps.into_iter().collect(),
         },
         row.chain_status == "locked",
     )))
@@ -243,6 +281,28 @@ async fn load(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crewmate_apps::{App, AppManifest, Category, Declared, Menu};
+
+    static SHOP: AppManifest = AppManifest {
+        id: "shop",
+        name: "Shop",
+        summary: "",
+        description_md: "",
+        category: Category::Sales,
+        core: false,
+        depends_on: &[],
+        menus: &[Menu {
+            key: "orders",
+            label: "Đơn",
+            owner_only: false,
+        }],
+    };
+
+    fn catalog() -> Arc<Catalog> {
+        let mut apps = crate::core_apps::apps();
+        apps.push(Arc::new(Declared(&SHOP)) as Arc<dyn App>);
+        Arc::new(Catalog::new(apps, vec![]))
+    }
 
     fn staff(perms: &[(&str, Level)], branches: Vec<BranchId>) -> ChainCtx {
         ChainCtx {
@@ -253,6 +313,8 @@ mod tests {
             all_branches: false,
             branch_ids: branches,
             permissions: perms.iter().map(|(k, l)| (k.to_string(), *l)).collect(),
+            catalog: catalog(),
+            apps: HashSet::new(),
         }
     }
 
@@ -288,5 +350,24 @@ mod tests {
                 .is_ok()
         );
         assert!(ctx.require_owner().is_ok());
+    }
+
+    #[test]
+    fn disabled_app_hides_its_menus_even_from_owner() {
+        let mut ctx = staff(&[("orders", Level::Edit)], vec![]);
+        assert_eq!(ctx.level("orders"), None);
+        assert!(ctx.require_app("shop").is_err());
+        assert!(ctx.require_app("core.team").is_ok());
+        assert!(ctx.require_app("khong-co").is_err());
+        ctx.apps.insert("shop".into());
+        assert_eq!(ctx.level("orders"), Some(Level::Edit));
+        assert!(ctx.require_app("shop").is_ok());
+
+        let mut owner = staff(&[], vec![]);
+        owner.is_owner = true;
+        assert_eq!(owner.level("orders"), None);
+        assert_eq!(owner.level("khong-co"), None);
+        owner.apps.insert("shop".into());
+        assert_eq!(owner.level("orders"), Some(Level::Edit));
     }
 }

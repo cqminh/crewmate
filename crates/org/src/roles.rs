@@ -6,6 +6,7 @@ use axum::{
     extract::{Path, State, rejection::PathRejection},
     http::StatusCode,
 };
+use crewmate_apps::Catalog;
 use crewmate_audit::{self as audit, Actor, Event};
 use crewmate_kernel::{ApiError, ApiResult, error::ErrorBody, http::ClientInfo, ids::ChainId};
 use serde::{Deserialize, Serialize};
@@ -40,13 +41,14 @@ struct RoleRow {
     permissions: DbJson<PermissionMap>,
 }
 
-impl From<RoleRow> for RoleView {
-    fn from(r: RoleRow) -> Self {
-        Self {
+impl RoleRow {
+    fn view(self, catalog: &Catalog) -> RoleView {
+        let r = self;
+        RoleView {
             id: r.id,
             name: r.name,
             all_branches: r.all_branches,
-            permissions: access::from_map(&r.permissions.0),
+            permissions: access::from_map(catalog, &r.permissions.0),
         }
     }
 }
@@ -65,11 +67,11 @@ struct ValidRole {
 }
 
 impl RoleInput {
-    fn validate(self) -> ApiResult<ValidRole> {
+    fn validate(self, catalog: &Catalog) -> ApiResult<ValidRole> {
         Ok(ValidRole {
             name: validate::text(&self.name, "Tên vai", 50, true)?,
             all_branches: self.all_branches,
-            permissions: access::permissions(&self.permissions)?,
+            permissions: access::permissions(catalog, &self.permissions)?,
         })
     }
 }
@@ -107,7 +109,9 @@ pub async fn list_roles(State(org): State<Org>, ctx: ChainCtx) -> ApiResult<Json
     .bind(ctx.chain_id)
     .fetch_all(org.db())
     .await?;
-    Ok(Json(rows.into_iter().map(Into::into).collect()))
+    Ok(Json(
+        rows.into_iter().map(|r| r.view(org.catalog())).collect(),
+    ))
 }
 
 /// Thêm vai mẫu (chỉ chủ chuỗi).
@@ -121,7 +125,7 @@ pub async fn create_role(
     Json(input): Json<RoleInput>,
 ) -> ApiResult<(StatusCode, Json<RoleView>)> {
     ctx.require_owner()?;
-    let role = input.validate()?;
+    let role = input.validate(org.catalog())?;
     let mut tx = org.db().begin().await?;
     // Khoá chuỗi: 2 request song song không vượt MAX_ROLES.
     sqlx::query("SELECT 1 FROM chains WHERE id = $1 FOR UPDATE")
@@ -164,7 +168,7 @@ pub async fn create_role(
         StatusCode::CREATED,
         Json(RoleView {
             id,
-            permissions: access::from_map(&role.permissions),
+            permissions: access::from_map(org.catalog(), &role.permissions),
             name: role.name,
             all_branches: role.all_branches,
         }),
@@ -184,7 +188,7 @@ pub async fn update_role(
 ) -> ApiResult<Json<RoleView>> {
     let id = role_id(path)?;
     ctx.require_owner()?;
-    let role = input.validate()?;
+    let role = input.validate(org.catalog())?;
     let mut tx = org.db().begin().await?;
     let before: RoleRow = sqlx::query_as(
         "SELECT id, name, all_branches, permissions FROM role_templates
@@ -221,7 +225,7 @@ pub async fn update_role(
     tx.commit().await?;
     Ok(Json(RoleView {
         id,
-        permissions: access::from_map(&role.permissions),
+        permissions: access::from_map(org.catalog(), &role.permissions),
         name: role.name,
         all_branches: role.all_branches,
     }))

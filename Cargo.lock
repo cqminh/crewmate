@@ -282,6 +282,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "217698eaf96b4a3f0bc4f3662aaa55bdf913cd54d7204591faa790070c6d0853"
 
 [[package]]
+name = "crewmate-apps"
+version = "0.1.0"
+dependencies = [
+ "crewmate-kernel",
+ "serde",
+ "sqlx",
+ "utoipa",
+]
+
+[[package]]
 name = "crewmate-audit"
 version = "0.1.0"
 dependencies = [
@@ -289,6 +299,13 @@ dependencies = [
  "serde_json",
  "sqlx",
  "uuid",
+]
+
+[[package]]
+name = "crewmate-commerce"
+version = "0.1.0"
+dependencies = [
+ "crewmate-apps",
 ]
 
 [[package]]
@@ -340,6 +357,7 @@ dependencies = [
  "anyhow",
  "axum",
  "chrono",
+ "crewmate-apps",
  "crewmate-audit",
  "crewmate-identity",
  "crewmate-kernel",
@@ -357,7 +375,9 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "axum",
+ "crewmate-apps",
  "crewmate-audit",
+ "crewmate-commerce",
  "crewmate-identity",
  "crewmate-kernel",
  "crewmate-org",

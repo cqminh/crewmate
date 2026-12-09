@@ -11,7 +11,9 @@ use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 use utoipa::ToSchema;
 
-use crate::{Level, menu};
+use crewmate_apps::Catalog;
+
+use crate::Level;
 
 /// Quyền trên 1 menu.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -23,10 +25,16 @@ pub struct Permission {
 /// Quyền theo menu, đã kiểm: menu có thật, không phải menu chỉ chủ chuỗi, không trùng.
 pub(crate) type PermissionMap = BTreeMap<String, Level>;
 
-pub(crate) fn permissions(input: &[Permission]) -> ApiResult<PermissionMap> {
+/// Menu giao được cho thành viên: có trong danh mục, không phải menu chỉ chủ chuỗi.
+/// Menu của app đang tắt vẫn giao được (bật lại app thì có quyền ngay).
+pub(crate) fn grantable(catalog: &Catalog, menu_key: &str) -> bool {
+    catalog.menu(menu_key).is_some_and(|(_, m)| !m.owner_only)
+}
+
+pub(crate) fn permissions(catalog: &Catalog, input: &[Permission]) -> ApiResult<PermissionMap> {
     let mut map = PermissionMap::new();
     for p in input {
-        if menu::find(&p.menu).is_none_or(|m| m.owner_only) {
+        if !grantable(catalog, &p.menu) {
             return Err(ApiError::bad_request(
                 "invalid_permission",
                 "Quyền không hợp lệ.",
@@ -43,11 +51,11 @@ pub(crate) fn permissions(input: &[Permission]) -> ApiResult<PermissionMap> {
 }
 
 /// Quyền lưu trong DB (jsonb của lời mời / vai mẫu) → danh sách trả web. Bỏ menu không còn / không giao được.
-pub(crate) fn from_map(map: &PermissionMap) -> Vec<Permission> {
-    menu::all()
-        .iter()
-        .filter(|m| !m.owner_only)
-        .filter_map(|m| {
+pub(crate) fn from_map(catalog: &Catalog, map: &PermissionMap) -> Vec<Permission> {
+    catalog
+        .menus()
+        .filter(|(_, m)| !m.owner_only)
+        .filter_map(|(_, m)| {
             map.get(m.key).map(|level| Permission {
                 menu: m.key.to_owned(),
                 level: *level,
@@ -68,12 +76,13 @@ impl Scope {
     /// Kiểm phạm vi: chi nhánh phải thuộc chuỗi này; không phải mọi chi nhánh thì chọn ít nhất 1.
     pub async fn validate(
         conn: &mut PgConnection,
+        catalog: &Catalog,
         chain_id: ChainId,
         all_branches: bool,
         branch_ids: &[BranchId],
         permissions: &[Permission],
     ) -> ApiResult<Self> {
-        let permissions = self::permissions(permissions)?;
+        let permissions = self::permissions(catalog, permissions)?;
         if all_branches {
             return Ok(Self {
                 all_branches,
@@ -180,6 +189,10 @@ pub(crate) async fn clear(
 mod tests {
     use super::*;
 
+    fn catalog() -> Catalog {
+        Catalog::new(crate::core_apps::apps(), vec![])
+    }
+
     fn p(menu: &str, level: Level) -> Permission {
         Permission {
             menu: menu.into(),
@@ -189,10 +202,22 @@ mod tests {
 
     #[test]
     fn rejects_unknown_owner_only_and_duplicate_menus() {
-        assert!(permissions(&[p("team", Level::Edit), p("settings", Level::View)]).is_ok());
-        assert!(permissions(&[p("khong-co", Level::View)]).is_err());
-        assert!(permissions(&[p("apps", Level::View)]).is_err());
-        assert!(permissions(&[p("team", Level::View), p("team", Level::Edit)]).is_err());
+        assert!(
+            permissions(
+                &catalog(),
+                &[p("team", Level::Edit), p("settings", Level::View)]
+            )
+            .is_ok()
+        );
+        assert!(permissions(&catalog(), &[p("khong-co", Level::View)]).is_err());
+        assert!(permissions(&catalog(), &[p("apps", Level::View)]).is_err());
+        assert!(
+            permissions(
+                &catalog(),
+                &[p("team", Level::View), p("team", Level::Edit)]
+            )
+            .is_err()
+        );
     }
 
     #[test]
@@ -203,6 +228,6 @@ mod tests {
             ("da-bo".to_owned(), Level::View),
         ]
         .into();
-        assert_eq!(from_map(&map), vec![p("team", Level::Edit)]);
+        assert_eq!(from_map(&catalog(), &map), vec![p("team", Level::Edit)]);
     }
 }

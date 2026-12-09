@@ -15,6 +15,10 @@ export type Member = components["schemas"]["MemberView"];
 export type Invitation = components["schemas"]["InvitationView"];
 export type InvitationPreview = components["schemas"]["InvitationPreview"];
 export type Role = components["schemas"]["RoleView"];
+export type AppManifest = components["schemas"]["AppManifest"];
+export type AppCategory = components["schemas"]["Category"];
+export type ChainApp = components["schemas"]["ChainAppView"];
+export type AppStatus = components["schemas"]["AppStatus"];
 
 /** Chuỗi tôi là thành viên. */
 export const chainsQuery = queryOptions({
@@ -68,6 +72,47 @@ export const nichesQuery = queryOptions({
   queryFn: async () => unwrap(await api.GET("/api/niches")),
   staleTime: Infinity,
 });
+
+/** Danh mục app của hệ thống (theo thứ tự phụ thuộc). */
+export const appsQuery = queryOptions({
+  queryKey: ["apps"],
+  queryFn: async () => unwrap(await api.GET("/api/apps")),
+  staleTime: Infinity,
+});
+
+/** Trạng thái mọi app của chuỗi (chỉ chủ chuỗi). */
+export const chainAppsQuery = (chainId: string) =>
+  queryOptions({
+    queryKey: ["chains", chainId, "apps"],
+    queryFn: async () =>
+      unwrap(await api.GET("/api/chains/{chain_id}/apps", { params: { path: { chain_id: chainId } } })),
+  });
+
+export const CATEGORY_LABEL: Record<AppCategory, string> = {
+  core: "App lõi",
+  sales: "Bán hàng",
+  booking: "Đặt lịch",
+  customer_care: "Chăm sóc khách",
+  operations: "Vận hành",
+};
+
+/** `ids` + mọi app chúng cần (đệ quy). */
+export function withDependencies(apps: AppManifest[], ids: Iterable<string>): Set<string> {
+  const out = new Set<string>();
+  const stack = [...ids];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    if (out.has(id)) continue;
+    out.add(id);
+    stack.push(...(apps.find((a) => a.id === id)?.depends_on ?? []));
+  }
+  return out;
+}
+
+/** App trong `selected` cần `id` (trực tiếp / gián tiếp). */
+export function dependentsOf(apps: AppManifest[], id: string, selected: Iterable<string>): AppManifest[] {
+  return apps.filter((a) => a.id !== id && [...selected].includes(a.id) && withDependencies(apps, [a.id]).has(id));
+}
 
 export const WEEKDAYS = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật"];
 

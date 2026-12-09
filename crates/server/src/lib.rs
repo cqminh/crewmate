@@ -10,6 +10,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
+use crewmate_apps::Catalog;
 use crewmate_identity::{Access, ApiRouter, Identity, RouteInfo, resolve_principal};
 use crewmate_kernel::{ApiError, ApiResult, Config, db, error::ErrorBody, http::ClientInfo};
 use crewmate_org::{Org, resolve_chain};
@@ -37,6 +38,18 @@ pub struct AppState {
     pub org: Org,
 }
 
+/// Mọi app + ngách của hệ thống. Thêm app = 1 dòng ở đây. Danh mục sai (thiếu app phụ thuộc,
+/// phụ thuộc vòng, trùng menu…) → panic lúc khởi động.
+pub fn catalog() -> Catalog {
+    let apps = [crewmate_org::core_apps::apps(), crewmate_commerce::apps()].concat();
+    let niches = [
+        crewmate_org::core_apps::niches(),
+        crewmate_commerce::niches(),
+    ]
+    .concat();
+    Catalog::new(apps, niches)
+}
+
 impl AppState {
     pub fn new(db: PgPool, config: Config, identity: Identity) -> Self {
         Self {
@@ -44,6 +57,7 @@ impl AppState {
                 db.clone(),
                 identity.mailer().clone(),
                 identity.app_url().map(str::to_owned),
+                Arc::new(catalog()),
             ),
             db,
             config: Arc::new(config),

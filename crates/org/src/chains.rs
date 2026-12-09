@@ -17,14 +17,8 @@ use sqlx::{PgPool, types::Json as DbJson};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::{
-    ChainCtx, Level, Org,
-    access::Permission,
-    branches::BranchInput,
-    menu::{self, Menu},
-    niche::{self, Niche},
-    validate,
-};
+use crate::{ChainCtx, Level, Org, access::Permission, branches::BranchInput, installs, validate};
+use crewmate_apps::{Catalog, InstallCtx};
 
 /// SQL danh sách chuỗi của 1 người (`$1` = user). Macro để ghép bằng `concat!` (SQL vẫn là hằng lúc biên dịch).
 macro_rules! summary_sql {
@@ -99,6 +93,9 @@ pub struct CreateChainInput {
     pub name: String,
     pub phone: Option<String>,
     pub niche_key: String,
+    /// App (ngoài app lõi) muốn cài; app phụ thuộc tự cài kèm. Bỏ trống = app của ngách.
+    #[serde(default)]
+    pub app_ids: Option<Vec<String>>,
     /// Chi nhánh đầu tiên.
     pub branch: BranchInput,
 }
@@ -158,13 +155,6 @@ struct ChainRow {
 
 // ---------- Handler ----------
 
-/// Ngách để chọn lúc tạo chuỗi.
-#[utoipa::path(get, path = "/api/niches", tag = "org",
-    responses((status = 200, body = Vec<Niche>), (status = 401, body = ErrorBody)))]
-pub async fn list_niches() -> Json<&'static [Niche]> {
-    Json(niche::NICHES)
-}
-
 /// Chuỗi tôi là thành viên (kể cả chuỗi đang bị khoá, để hiện trạng thái).
 #[utoipa::path(get, path = "/api/chains", tag = "org",
     responses((status = 200, body = Vec<ChainSummary>), (status = 401, body = ErrorBody)))]
@@ -206,8 +196,19 @@ pub async fn create_chain(
 
     let name = validate::text(&input.name, "Tên chuỗi", 100, true)?;
     let phone = validate::phone(input.phone.as_deref())?;
-    let niche = niche::find(&input.niche_key)
+    let catalog = org.catalog();
+    let niche = catalog
+        .niche(&input.niche_key)
         .ok_or_else(|| ApiError::bad_request("invalid_niche", "Ngách không hợp lệ."))?;
+    let mut app_ids: Vec<&str> = catalog.core_ids().collect();
+    match &input.app_ids {
+        Some(ids) => app_ids.extend(ids.iter().map(String::as_str)),
+        None => app_ids.extend(niche.apps),
+    }
+    // Kiểm trước khi ghi gì: app lạ → 400.
+    catalog
+        .with_dependencies(app_ids.iter().copied())
+        .map_err(|e| ApiError::bad_request("invalid_app", format!("App không có: {}.", e.0)))?;
     let branch = input.branch.validate()?;
 
     ratelimit::hit(
@@ -280,7 +281,18 @@ pub async fn create_chain(
     .execute(&mut *tx)
     .await?;
 
-    for (role_name, all_branches, perms) in default_roles() {
+    let installed = installs::activate(
+        &mut tx,
+        catalog,
+        InstallCtx {
+            chain_id,
+            member_id: owner_id,
+        },
+        &app_ids,
+    )
+    .await?;
+
+    for (role_name, all_branches, perms) in default_roles(catalog, &installed) {
         sqlx::query(
             "INSERT INTO role_templates (id, chain_id, name, all_branches, permissions)
              VALUES ($1, $2, $3, $4, $5)",
@@ -303,6 +315,7 @@ pub async fn create_chain(
                 "name": name,
                 "niche": niche.key,
                 "first_branch": { "id": branch_id, "name": branch.name },
+                "apps": installed,
             }))
             .ip(client.ip_string()),
     )
@@ -327,20 +340,20 @@ async fn created_with(
         .await
 }
 
-/// Vai mẫu có sẵn khi tạo chuỗi: (tên, mọi chi nhánh, quyền theo menu).
-fn default_roles() -> [(&'static str, bool, Value); 2] {
-    let grant = |level: fn(&Menu) -> Level| -> Value {
-        let map: Map<String, Value> = menu::all()
-            .iter()
-            .filter(|m| !m.owner_only)
-            .map(|m| (m.key.to_owned(), Value::from(level(m).as_str())))
+/// Vai mẫu có sẵn khi tạo chuỗi: (tên, mọi chi nhánh, quyền theo menu của các app vừa cài).
+fn default_roles(catalog: &Catalog, apps: &[&str]) -> [(&'static str, bool, Value); 2] {
+    let grant = |level: Level| -> Value {
+        let map: Map<String, Value> = catalog
+            .menus()
+            .filter(|(app, m)| apps.contains(&app.id) && !m.owner_only)
+            .map(|(_, m)| (m.key.to_owned(), Value::from(level.as_str())))
             .collect();
         Value::Object(map)
     };
     [
-        ("Quản lý", true, grant(|_| Level::Edit)),
+        ("Quản lý", true, grant(Level::Edit)),
         // Hộp thư khách + Khách hàng `sửa`: thêm khi 2 menu đó có (đặc tả mục 5).
-        ("Nhân viên", false, grant(|_| Level::View)),
+        ("Nhân viên", false, grant(Level::View)),
     ]
 }
 
@@ -365,9 +378,10 @@ pub async fn get_chain(State(org): State<Org>, ctx: ChainCtx) -> ApiResult<Json<
         })
         .collect();
     permissions.sort_by(|a, b| a.menu.cmp(&b.menu));
-    let menus = menu::all()
-        .iter()
-        .filter_map(|m| {
+    let menus = ctx
+        .catalog()
+        .menus()
+        .filter_map(|(_, m)| {
             ctx.level(m.key).map(|level| MenuView {
                 key: m.key.into(),
                 label: m.label.into(),
@@ -381,7 +395,9 @@ pub async fn get_chain(State(org): State<Org>, ctx: ChainCtx) -> ApiResult<Json<
         id: row.id,
         name: row.name,
         phone: row.phone,
-        niche_name: niche::find(&row.niche_key)
+        niche_name: org
+            .catalog()
+            .niche(&row.niche_key)
             .map_or_else(|| row.niche_key.clone(), |n| n.name.to_owned()),
         niche_key: row.niche_key,
         status: ChainStatus::from_db(&row.status),

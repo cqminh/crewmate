@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh mục app của hệ thống (theo thứ tự phụ thuộc). */
+        get: operations["list_apps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/forgot": {
         parameters: {
             query?: never;
@@ -228,6 +245,60 @@ export interface paths {
         head?: never;
         /** Sửa tên / số điện thoại chuỗi (chỉ chủ chuỗi). */
         patch: operations["update_chain"];
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trạng thái mọi app của chuỗi (chỉ chủ chuỗi). */
+        get: operations["list_chain_apps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/apps/{app_id}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tắt app (chỉ chủ chuỗi). Dữ liệu giữ nguyên, bật lại bằng `install`.
+         *     App lõi → 409 `core_app`; app đang bật khác cần nó → 409 `app_required`. Đã tắt / chưa cài → 204.
+         */
+        post: operations["disable_app"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/apps/{app_id}/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cài / bật lại app (chỉ chủ chuỗi). Tự cài kèm app phụ thuộc còn thiếu. App đã bật → `enabled` rỗng. */
+        post: operations["install_app"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/chains/{chain_id}/branches": {
@@ -537,7 +608,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Ngách để chọn lúc tạo chuỗi. */
+        /** Ngách để chọn lúc tạo chuỗi, kèm app đánh dấu sẵn. */
         get: operations["list_niches"];
         put?: never;
         post?: never;
@@ -553,6 +624,26 @@ export interface components {
     schemas: {
         AcceptedInvitation: {
             chain_id: components["schemas"]["ChainId"];
+        };
+        AppManifest: {
+            category: components["schemas"]["Category"];
+            /** @description App lõi: luôn bật, không gỡ được. */
+            core: boolean;
+            depends_on: string[];
+            /** @description Hướng dẫn cài đặt + sử dụng (markdown đơn giản). */
+            description_md: string;
+            /** @description "core.team", "commerce.orders"… */
+            id: string;
+            menus: components["schemas"]["Menu"][];
+            name: string;
+            /** @description 1 câu cho thẻ app. */
+            summary: string;
+        };
+        /** @enum {string} */
+        AppStatus: "enabled" | "disabled" | "not_installed";
+        /** @description Kết quả cài: các app vừa được bật (gồm app phụ thuộc cài kèm), theo thứ tự cài. */
+        AppsChanged: {
+            enabled: string[];
         };
         /**
          * Format: uuid
@@ -578,6 +669,20 @@ export interface components {
             opening_hours: components["schemas"]["DayHours"][];
             phone?: string | null;
             status: components["schemas"]["BranchStatus"];
+        };
+        /**
+         * @description Nhóm app trong Danh mục app.
+         * @enum {string}
+         */
+        Category: "core" | "sales" | "booking" | "customer_care" | "operations";
+        /** @description Trạng thái 1 app (mọi app trong danh mục) của chuỗi. */
+        ChainAppView: {
+            app_id: string;
+            /** Format: date-time */
+            changed_at?: string | null;
+            /** Format: date-time */
+            installed_at?: string | null;
+            status: components["schemas"]["AppStatus"];
         };
         ChainDetail: {
             /** Format: date-time */
@@ -618,6 +723,8 @@ export interface components {
         /** @enum {string} */
         CodePurpose: "verify" | "reset";
         CreateChainInput: {
+            /** @description App (ngoài app lõi) muốn cài; app phụ thuộc tự cài kèm. Bỏ trống = app của ngách. */
+            app_ids?: string[] | null;
             /** @description Chi nhánh đầu tiên. */
             branch: components["schemas"]["BranchInput"];
             name: string;
@@ -731,6 +838,13 @@ export interface components {
             permissions: components["schemas"]["Permission"][];
             status: components["schemas"]["MemberStatus"];
         };
+        /** @description Menu = đơn vị phân quyền (không thấy / xem / sửa). `key` duy nhất trong cả danh mục. */
+        Menu: {
+            key: string;
+            label: string;
+            /** @description Chỉ chủ chuỗi thấy; không giao được cho ai. */
+            owner_only: boolean;
+        };
         /** @description Menu tôi được thấy, theo thứ tự hiện trên thanh bên. */
         MenuView: {
             key: string;
@@ -753,10 +867,14 @@ export interface components {
             /** @description Chủ chuỗi: rỗng (có mọi quyền). */
             permissions: components["schemas"]["Permission"][];
         };
+        /** @description Ngách = cấu hình: app cài sẵn (+ agent mẫu, dữ liệu mẫu khi có). Nằm trong code, không trong DB. */
         Niche: {
+            /** @description App (ngoài app lõi) đánh dấu sẵn khi tạo chuỗi; chủ chuỗi bỏ được. */
+            apps: string[];
+            /** @description "other", "retail", "flower"… */
             key: string;
             name: string;
-            /** @description 1 câu mô tả cho thẻ chọn ngách. */
+            /** @description 1 câu cho thẻ chọn ngách. */
             summary: string;
         };
         /** @description Quyền trên 1 menu. */
@@ -858,6 +976,33 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_apps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppManifest"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     forgot: {
         parameters: {
             query?: never;
@@ -1452,6 +1597,149 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_chain_apps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChainAppView"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    disable_app: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    install_app: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppsChanged"];
                 };
             };
             403: {

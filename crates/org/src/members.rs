@@ -161,7 +161,10 @@ pub async fn list_members(
                 permissions: if r.is_owner {
                     Vec::new()
                 } else {
-                    perms.get(&r.id).map(access::from_map).unwrap_or_default()
+                    perms
+                        .get(&r.id)
+                        .map(|p| access::from_map(org.catalog(), p))
+                        .unwrap_or_default()
                 },
                 status: if r.status == "paused" {
                     MemberStatus::Paused
@@ -250,6 +253,7 @@ pub async fn update_member(
     lock_member(&mut tx, ctx.chain_id, id).await?;
     let scope = Scope::validate(
         &mut tx,
+        org.catalog(),
         ctx.chain_id,
         input.all_branches,
         &input.branch_ids,

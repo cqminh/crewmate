@@ -22,6 +22,7 @@ import { Route as AppCChainIdRouteImport } from './routes/_app/c/$chainId'
 import { Route as AppChainsNewRouteImport } from './routes/_app/chains/new'
 import { Route as AppCChainIdIndexRouteImport } from './routes/_app/c/$chainId/index'
 import { Route as AppCChainIdSplatRouteImport } from './routes/_app/c/$chainId/$'
+import { Route as AppCChainIdAppsRouteImport } from './routes/_app/c/$chainId/apps'
 import { Route as AppCChainIdSettingsRouteImport } from './routes/_app/c/$chainId/settings'
 import { Route as AppCChainIdTeamRouteImport } from './routes/_app/c/$chainId/team'
 
@@ -89,6 +90,11 @@ const AppCChainIdSplatRoute = AppCChainIdSplatRouteImport.update({
   path: '/$',
   getParentRoute: () => AppCChainIdRoute,
 } as any)
+const AppCChainIdAppsRoute = AppCChainIdAppsRouteImport.update({
+  id: '/apps',
+  path: '/apps',
+  getParentRoute: () => AppCChainIdRoute,
+} as any)
 const AppCChainIdSettingsRoute = AppCChainIdSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -112,6 +118,7 @@ export interface FileRoutesByFullPath {
   '/c/$chainId': typeof AppCChainIdRouteWithChildren
   '/chains/new': typeof AppChainsNewRoute
   '/c/$chainId/$': typeof AppCChainIdSplatRoute
+  '/c/$chainId/apps': typeof AppCChainIdAppsRoute
   '/c/$chainId/settings': typeof AppCChainIdSettingsRoute
   '/c/$chainId/team': typeof AppCChainIdTeamRoute
   '/c/$chainId/': typeof AppCChainIdIndexRoute
@@ -127,6 +134,7 @@ export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/chains/new': typeof AppChainsNewRoute
   '/c/$chainId/$': typeof AppCChainIdSplatRoute
+  '/c/$chainId/apps': typeof AppCChainIdAppsRoute
   '/c/$chainId/settings': typeof AppCChainIdSettingsRoute
   '/c/$chainId/team': typeof AppCChainIdTeamRoute
   '/c/$chainId': typeof AppCChainIdIndexRoute
@@ -145,6 +153,7 @@ export interface FileRoutesById {
   '/_app/c/$chainId': typeof AppCChainIdRouteWithChildren
   '/_app/chains/new': typeof AppChainsNewRoute
   '/_app/c/$chainId/$': typeof AppCChainIdSplatRoute
+  '/_app/c/$chainId/apps': typeof AppCChainIdAppsRoute
   '/_app/c/$chainId/settings': typeof AppCChainIdSettingsRoute
   '/_app/c/$chainId/team': typeof AppCChainIdTeamRoute
   '/_app/c/$chainId/': typeof AppCChainIdIndexRoute
@@ -163,6 +172,7 @@ export interface FileRouteTypes {
     | '/c/$chainId'
     | '/chains/new'
     | '/c/$chainId/$'
+    | '/c/$chainId/apps'
     | '/c/$chainId/settings'
     | '/c/$chainId/team'
     | '/c/$chainId/'
@@ -178,6 +188,7 @@ export interface FileRouteTypes {
     | '/'
     | '/chains/new'
     | '/c/$chainId/$'
+    | '/c/$chainId/apps'
     | '/c/$chainId/settings'
     | '/c/$chainId/team'
     | '/c/$chainId'
@@ -195,6 +206,7 @@ export interface FileRouteTypes {
     | '/_app/c/$chainId'
     | '/_app/chains/new'
     | '/_app/c/$chainId/$'
+    | '/_app/c/$chainId/apps'
     | '/_app/c/$chainId/settings'
     | '/_app/c/$chainId/team'
     | '/_app/c/$chainId/'
@@ -303,6 +315,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCChainIdSplatRouteImport
       parentRoute: typeof AppCChainIdRoute
     }
+    '/_app/c/$chainId/apps': {
+      id: '/_app/c/$chainId/apps'
+      path: '/apps'
+      fullPath: '/c/$chainId/apps'
+      preLoaderRoute: typeof AppCChainIdAppsRouteImport
+      parentRoute: typeof AppCChainIdRoute
+    }
     '/_app/c/$chainId/settings': {
       id: '/_app/c/$chainId/settings'
       path: '/settings'
@@ -322,6 +341,7 @@ declare module '@tanstack/react-router' {
 
 interface AppCChainIdRouteChildren {
   AppCChainIdSplatRoute: typeof AppCChainIdSplatRoute
+  AppCChainIdAppsRoute: typeof AppCChainIdAppsRoute
   AppCChainIdSettingsRoute: typeof AppCChainIdSettingsRoute
   AppCChainIdTeamRoute: typeof AppCChainIdTeamRoute
   AppCChainIdIndexRoute: typeof AppCChainIdIndexRoute
@@ -329,6 +349,7 @@ interface AppCChainIdRouteChildren {
 
 const AppCChainIdRouteChildren: AppCChainIdRouteChildren = {
   AppCChainIdSplatRoute: AppCChainIdSplatRoute,
+  AppCChainIdAppsRoute: AppCChainIdAppsRoute,
   AppCChainIdSettingsRoute: AppCChainIdSettingsRoute,
   AppCChainIdTeamRoute: AppCChainIdTeamRoute,
   AppCChainIdIndexRoute: AppCChainIdIndexRoute,

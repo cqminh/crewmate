@@ -6,22 +6,34 @@ import { api, errorMessage, unwrap } from "@/api/client";
 import { Field, FormError } from "@/components/auth-layout";
 import { BranchFields, type BranchFormValue, toBranchInput } from "@/components/branch-form";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { cn } from "cn";
-import { chainsQuery, defaultHours, lastChain, nichesQuery, summarizeHours } from "@/lib/org";
+import {
+  appsQuery,
+  chainsQuery,
+  defaultHours,
+  dependentsOf,
+  lastChain,
+  nichesQuery,
+  summarizeHours,
+  withDependencies,
+} from "@/lib/org";
 
 export const Route = createFileRoute("/_app/chains/new")({
   component: NewChain,
 });
 
-const STEPS = ["Thông tin chuỗi", "Chi nhánh đầu tiên", "Chọn ngách", "Xác nhận"] as const;
+const STEPS = ["Thông tin chuỗi", "Chi nhánh đầu tiên", "Chọn ngách", "Chọn app", "Xác nhận"] as const;
 
 /** Tạo chuỗi theo bước. Chưa bấm "Tạo chuỗi" thì chưa ghi gì vào hệ thống. */
 function NewChain() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const niches = useQuery(nichesQuery);
+  const apps = useQuery(appsQuery);
   const chains = useQuery(chainsQuery);
   // 1 mã cho lần tạo này: bấm 2 lần / mạng gửi lại → server vẫn chỉ tạo 1 chuỗi.
   const [requestId] = useState(newUuid);
@@ -36,6 +48,18 @@ function NewChain() {
   });
   const [nicheKey, setNicheKey] = useState("other");
   const niche = niches.data?.find((n) => n.key === nicheKey);
+  // App (ngoài app lõi) sẽ cài. Đổi ngách → về app gợi ý của ngách đó.
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const catalog = apps.data ?? [];
+  const coreApps = catalog.filter((a) => a.core);
+  const optionalApps = catalog.filter((a) => !a.core);
+  const toggleApp = (id: string, on: boolean) => {
+    if (on) setSelected(new Set([...selected, ...withDependencies(catalog, [id])]));
+    else {
+      const drop = new Set([id, ...dependentsOf(catalog, id, selected).map((a) => a.id)]);
+      setSelected(new Set([...selected].filter((x) => !drop.has(x))));
+    }
+  };
 
   const create = useMutation({
     mutationFn: async () =>
@@ -46,6 +70,7 @@ function NewChain() {
             name,
             phone: phone.trim() || null,
             niche_key: nicheKey,
+            app_ids: [...selected],
             branch: toBranchInput(branch),
           },
         }),
@@ -160,7 +185,10 @@ function NewChain() {
                   <button
                     key={n.key}
                     type="button"
-                    onClick={() => setNicheKey(n.key)}
+                    onClick={() => {
+                      setNicheKey(n.key);
+                      setSelected(new Set(n.apps));
+                    }}
                     className={cn(
                       "rounded-lg border p-4 text-left transition-colors hover:bg-muted/50",
                       n.key === nicheKey && "border-primary ring-1 ring-primary",
@@ -175,6 +203,51 @@ function NewChain() {
           )}
 
           {step === 3 && (
+            <>
+              <CardHeader>
+                <CardTitle>Chọn app</CardTitle>
+                <CardDescription>
+                  App gợi ý cho ngách {niche?.name ?? ""} đã được chọn sẵn, bỏ được. Cần thêm thì cài sau trong
+                  Danh mục app.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-4">
+                {apps.isPending && <p className="text-sm text-muted-foreground">Đang tải…</p>}
+                {optionalApps.length > 0 && (
+                  <div className="divide-y rounded-md border">
+                    {optionalApps.map((a) => {
+                      const deps = a.depends_on
+                        .map((d) => catalog.find((x) => x.id === d)?.name ?? d)
+                        .join(", ");
+                      return (
+                        <label key={a.id} className="flex cursor-pointer items-start gap-3 p-3">
+                          <Checkbox
+                            className="mt-0.5"
+                            checked={selected.has(a.id)}
+                            onCheckedChange={(v) => toggleApp(a.id, v === true)}
+                          />
+                          <span className="grid gap-0.5">
+                            <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                              {a.name}
+                              {niche?.apps.includes(a.id) && <Badge variant="secondary">Gợi ý</Badge>}
+                            </span>
+                            <span className="text-sm text-muted-foreground">{a.summary}</span>
+                            {deps && <span className="text-xs text-muted-foreground">Cần: {deps} (tự chọn kèm)</span>}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+                <div className="text-sm">
+                  <p className="font-medium">Luôn có</p>
+                  <p className="text-muted-foreground">{coreApps.map((a) => a.name).join(", ")}</p>
+                </div>
+              </CardContent>
+            </>
+          )}
+
+          {step === 4 && (
             <>
               <CardHeader>
                 <CardTitle>Xác nhận</CardTitle>
@@ -196,8 +269,12 @@ function NewChain() {
                   <dd>{summarizeHours(branch.opening_hours)}</dd>
                   <dt className="text-muted-foreground">Ngách</dt>
                   <dd>{niche?.name ?? nicheKey}</dd>
-                  <dt className="text-muted-foreground">Có sẵn</dt>
-                  <dd>Đội ngũ, Agent, Tri thức, Cài đặt</dd>
+                  <dt className="text-muted-foreground">App</dt>
+                  <dd>
+                    {[...coreApps, ...optionalApps.filter((a) => selected.has(a.id))]
+                      .map((a) => a.name)
+                      .join(", ")}
+                  </dd>
                 </dl>
               </CardContent>
             </>

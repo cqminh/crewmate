@@ -15,6 +15,7 @@ use axum::{
     http::StatusCode,
 };
 use chrono::{DateTime, Utc};
+use crewmate_apps::Catalog;
 use crewmate_audit::{self as audit, Actor, Event};
 use crewmate_identity::{CurrentUser, normalize_email};
 use crewmate_kernel::{
@@ -33,7 +34,7 @@ use uuid::Uuid;
 use crate::{
     ChainCtx, Org,
     access::{self, Permission, PermissionMap, Scope},
-    chain_locked, mails, menu,
+    chain_locked, mails,
 };
 
 const TTL_DAYS: i32 = 7;
@@ -220,6 +221,7 @@ fn token_shape_ok(token: &str) -> bool {
 
 async fn views(
     db: &PgPool,
+    catalog: &Catalog,
     chain_id: ChainId,
     rows: Vec<InvitationRow>,
 ) -> ApiResult<Vec<InvitationView>> {
@@ -240,7 +242,7 @@ async fn views(
         .into_iter()
         .map(|r| InvitationView {
             branch_ids: branches.remove(&r.id).unwrap_or_default(),
-            permissions: access::from_map(&r.permissions.0),
+            permissions: access::from_map(catalog, &r.permissions.0),
             status: InvitationStatus::from_db(&r.status, r.expires_at),
             id: r.id,
             email: r.email,
@@ -252,13 +254,14 @@ async fn views(
         .collect())
 }
 
-async fn view(db: &PgPool, chain_id: ChainId, id: Uuid) -> ApiResult<InvitationView> {
+async fn view(org: &Org, chain_id: ChainId, id: Uuid) -> ApiResult<InvitationView> {
+    let db = org.db();
     let row: InvitationRow = sqlx::query_as(concat!(invitation_sql!(), " AND i.id = $2"))
         .bind(chain_id)
         .bind(id)
         .fetch_one(db)
         .await?;
-    views(db, chain_id, vec![row])
+    views(db, org.catalog(), chain_id, vec![row])
         .await?
         .pop()
         .ok_or_else(ApiError::not_found)
@@ -303,7 +306,9 @@ pub async fn list_invitations(
     .bind(ctx.chain_id)
     .fetch_all(org.db())
     .await?;
-    Ok(Json(views(org.db(), ctx.chain_id, rows).await?))
+    Ok(Json(
+        views(org.db(), org.catalog(), ctx.chain_id, rows).await?,
+    ))
 }
 
 /// Mời 1 email vào chuỗi (chỉ chủ chuỗi, cần xác nhận lại mật khẩu). Email đã có lời mời đang chờ → huỷ
@@ -339,6 +344,7 @@ pub async fn create_invitation(
         .await?;
     let scope = Scope::validate(
         &mut tx,
+        org.catalog(),
         ctx.chain_id,
         input.all_branches,
         &input.branch_ids,
@@ -428,7 +434,7 @@ pub async fn create_invitation(
     Ok((
         StatusCode::CREATED,
         Json(SentInvitation {
-            invitation: view(db, ctx.chain_id, id).await?,
+            invitation: view(&org, ctx.chain_id, id).await?,
             invite_path: format!("/invite/{token}"),
         }),
     ))
@@ -479,7 +485,7 @@ pub async fn resend_invitation(
 
     send_mail(&org, &ctx, &email, &token).await?;
     Ok(Json(SentInvitation {
-        invitation: view(db, ctx.chain_id, id).await?,
+        invitation: view(&org, ctx.chain_id, id).await?,
         invite_path: format!("/invite/{token}"),
     }))
 }
@@ -701,7 +707,7 @@ pub async fn accept_invitation(
         .permissions
         .0
         .into_iter()
-        .filter(|(k, _)| menu::find(k).is_some_and(|m| !m.owner_only))
+        .filter(|(k, _)| access::grantable(org.catalog(), k))
         .collect();
     Scope {
         all_branches: inv.all_branches,

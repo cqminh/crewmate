@@ -25,3 +25,15 @@ export function safeRedirect(target: unknown): string {
 export function emailSearch(search: Record<string, unknown>): { email: string } {
   return { email: typeof search.email === "string" ? search.email : "" };
 }
+
+/** `?email=` (điền sẵn) + `?redirect=` (quay lại trang đó sau khi đăng nhập, vd trang lời mời). */
+export function loginSearch(search: Record<string, unknown>): { email?: string; redirect?: string } {
+  return {
+    ...(typeof search.email === "string" ? { email: search.email } : {}),
+    ...(typeof search.redirect === "string" ? { redirect: search.redirect } : {}),
+  };
+}
+
+export function verifySearch(search: Record<string, unknown>): { email: string; redirect?: string } {
+  return { ...loginSearch(search), email: typeof search.email === "string" ? search.email : "" };
+}

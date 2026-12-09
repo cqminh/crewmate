@@ -176,6 +176,55 @@
         }
       }
     },
+    "/api/auth/reauth": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Xác nhận lại mật khẩu trước việc nhạy cảm (mời / gỡ thành viên…): có hiệu lực 15 phút trong phiên này.",
+        "operationId": "reauth",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReauthInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/register": {
       "post": {
         "tags": [
@@ -1063,6 +1112,805 @@
         }
       }
     },
+    "/api/chains/{chain_id}/invitations": {
+      "get": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Lời mời đang chờ (kể cả đã quá hạn, để gửi lại). Chỉ chủ chuỗi.",
+        "operationId": "list_invitations",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InvitationView"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Mời 1 email vào chuỗi (chỉ chủ chuỗi, cần xác nhận lại mật khẩu). Email đã có lời mời đang chờ → huỷ\nlời mời cũ, tạo lời mời mới.",
+        "operationId": "create_invitation",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInvitationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentInvitation"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`owner_only` hoặc `reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`already_member`, `too_many_invitations`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/invitations/{invitation_id}": {
+      "delete": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Huỷ lời mời đang chờ (link hết dùng được ngay). Chỉ chủ chuỗi.",
+        "operationId": "revoke_invitation",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "invitation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/invitations/{invitation_id}/resend": {
+      "post": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Gửi lại lời mời đang chờ: token mới (link cũ hết dùng được), hạn 7 ngày tính lại. Chỉ chủ chuỗi.",
+        "operationId": "resend_invitation",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "invitation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentInvitation"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/members": {
+      "get": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Thành viên đang hoạt động / tạm dừng của chuỗi (không gồm người đã gỡ).",
+        "operationId": "list_members",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MemberView"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/members/{member_id}": {
+      "delete": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Gỡ thành viên (chỉ chủ chuỗi, cần xác nhận lại mật khẩu). Agent người đó phụ trách chuyển về chủ chuỗi.",
+        "operationId": "remove_member",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "member_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MemberId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "403": {
+            "description": "`owner_only` hoặc `reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Đổi phạm vi chi nhánh + quyền menu của thành viên (chỉ chủ chuỗi). Có hiệu lực ngay ở request tiếp theo.",
+        "operationId": "update_member",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "member_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MemberId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMemberInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/roles": {
+      "get": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Vai mẫu của chuỗi.",
+        "operationId": "list_roles",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RoleView"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Thêm vai mẫu (chỉ chủ chuỗi).",
+        "operationId": "create_role",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleView"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/roles/{role_id}": {
+      "delete": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Xoá vai mẫu (chỉ chủ chuỗi). Người đã được gán vai này giữ nguyên quyền.",
+        "operationId": "delete_role",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "role_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Sửa vai mẫu (chỉ chủ chuỗi). Không đổi quyền của người đã được gán vai này.",
+        "operationId": "update_role",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "role_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleView"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
@@ -1092,6 +1940,55 @@
         }
       }
     },
+    "/api/invitations/{token}": {
+      "get": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Mở link mời: chuỗi nào, ai mời, mời email nào. Không cần đăng nhập (để biết phải đăng nhập / đăng ký\nbằng email nào). Token sai → 404.",
+        "operationId": "preview_invitation",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "description": "Token trong link mời",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationPreview"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/me": {
       "get": {
         "tags": [
@@ -1110,6 +2007,193 @@
             }
           },
           "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/invitations": {
+      "get": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Lời mời đang chờ gửi tới email của tôi.",
+        "operationId": "my_invitations",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InvitationPreview"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/invitations/{invitation_id}/accept": {
+      "post": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Nhận lời mời → thành thành viên với phạm vi + quyền chủ chuỗi đã chọn. Phải đăng nhập đúng email được mời.",
+        "operationId": "accept_invitation",
+        "parameters": [
+          {
+            "name": "invitation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptedInvitation"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`already_member`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Đã nhận / từ chối / huỷ / hết hạn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/invitations/{invitation_id}/decline": {
+      "post": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Từ chối lời mời. Phải đăng nhập đúng email được mời.",
+        "operationId": "decline_invitation",
+        "parameters": [
+          {
+            "name": "invitation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
             "content": {
               "application/json": {
                 "schema": {
@@ -1156,6 +2240,17 @@
   },
   "components": {
     "schemas": {
+      "AcceptedInvitation": {
+        "type": "object",
+        "required": [
+          "chain_id"
+        ],
+        "properties": {
+          "chain_id": {
+            "$ref": "#/components/schemas/ChainId"
+          }
+        }
+      },
       "BranchId": {
         "type": "string",
         "format": "uuid",
@@ -1386,6 +2481,36 @@
           }
         }
       },
+      "CreateInvitationInput": {
+        "type": "object",
+        "required": [
+          "email",
+          "all_branches",
+          "permissions"
+        ],
+        "properties": {
+          "all_branches": {
+            "type": "boolean",
+            "description": "Mọi chi nhánh, kể cả chi nhánh mở sau này."
+          },
+          "branch_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BranchId"
+            },
+            "description": "Bắt buộc ít nhất 1 khi `all_branches = false`."
+          },
+          "email": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            }
+          }
+        }
+      },
       "DayHours": {
         "type": "object",
         "description": "Giờ mở cửa 1 ngày (giờ Việt Nam). Chưa hỗ trợ mở qua nửa đêm.",
@@ -1454,6 +2579,109 @@
           }
         }
       },
+      "InvitationPreview": {
+        "type": "object",
+        "description": "Lời mời, cho người được mời xem.",
+        "required": [
+          "id",
+          "chain_id",
+          "chain_name",
+          "inviter_name",
+          "email",
+          "status",
+          "expires_at"
+        ],
+        "properties": {
+          "chain_id": {
+            "$ref": "#/components/schemas/ChainId"
+          },
+          "chain_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "description": "Email được mời: phải đăng nhập / đăng ký bằng đúng email này."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "inviter_name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/InvitationStatus"
+          }
+        }
+      },
+      "InvitationStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "accepted",
+          "declined",
+          "revoked",
+          "expired"
+        ]
+      },
+      "InvitationView": {
+        "type": "object",
+        "description": "Lời mời, cho chủ chuỗi xem.",
+        "required": [
+          "id",
+          "email",
+          "all_branches",
+          "branch_ids",
+          "permissions",
+          "status",
+          "invited_by",
+          "expires_at",
+          "created_at"
+        ],
+        "properties": {
+          "all_branches": {
+            "type": "boolean"
+          },
+          "branch_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BranchId"
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "email": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invited_by": {
+            "type": "string",
+            "description": "Tên người mời."
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            }
+          },
+          "status": {
+            "$ref": "#/components/schemas/InvitationStatus"
+          }
+        }
+      },
       "Level": {
         "type": "string",
         "description": "Mức quyền trên 1 menu. Không có quyền = không thấy menu.",
@@ -1493,13 +2721,93 @@
         "format": "uuid",
         "description": "Thành viên của chuỗi: người hoặc agent."
       },
+      "MemberKind": {
+        "type": "string",
+        "enum": [
+          "human",
+          "agent",
+          "integration"
+        ]
+      },
+      "MemberStatus": {
+        "type": "string",
+        "enum": [
+          "active",
+          "paused"
+        ]
+      },
+      "MemberView": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "display_name",
+          "is_owner",
+          "is_me",
+          "all_branches",
+          "branch_ids",
+          "permissions",
+          "status",
+          "created_at"
+        ],
+        "properties": {
+          "all_branches": {
+            "type": "boolean"
+          },
+          "branch_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BranchId"
+            },
+            "description": "Chi nhánh được vào khi `all_branches = false`."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Email đăng nhập (chỉ thành viên người)."
+          },
+          "id": {
+            "$ref": "#/components/schemas/MemberId"
+          },
+          "is_me": {
+            "type": "boolean",
+            "description": "Chính là tôi."
+          },
+          "is_owner": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MemberKind"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            },
+            "description": "Chủ chuỗi: rỗng (có mọi quyền)."
+          },
+          "status": {
+            "$ref": "#/components/schemas/MemberStatus"
+          }
+        }
+      },
       "MenuView": {
         "type": "object",
         "description": "Menu tôi được thấy, theo thứ tự hiện trên thanh bên.",
         "required": [
           "key",
           "label",
-          "level"
+          "level",
+          "owner_only"
         ],
         "properties": {
           "key": {
@@ -1510,6 +2818,10 @@
           },
           "level": {
             "$ref": "#/components/schemas/Level"
+          },
+          "owner_only": {
+            "type": "boolean",
+            "description": "Chỉ chủ chuỗi thấy; không giao được cho thành viên khác."
           }
         }
       },
@@ -1555,7 +2867,7 @@
           "permissions": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/PermissionView"
+              "$ref": "#/components/schemas/Permission"
             },
             "description": "Chủ chuỗi: rỗng (có mọi quyền)."
           }
@@ -1581,8 +2893,9 @@
           }
         }
       },
-      "PermissionView": {
+      "Permission": {
         "type": "object",
+        "description": "Quyền trên 1 menu.",
         "required": [
           "menu",
           "level"
@@ -1593,6 +2906,17 @@
           },
           "menu": {
             "type": "string"
+          }
+        }
+      },
+      "ReauthInput": {
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "$ref": "#/components/schemas/SecretString"
           }
         }
       },
@@ -1650,10 +2974,77 @@
           }
         }
       },
+      "RoleInput": {
+        "type": "object",
+        "required": [
+          "name",
+          "all_branches",
+          "permissions"
+        ],
+        "properties": {
+          "all_branches": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            }
+          }
+        }
+      },
+      "RoleView": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "all_branches",
+          "permissions"
+        ],
+        "properties": {
+          "all_branches": {
+            "type": "boolean",
+            "description": "Điền sẵn \"mọi chi nhánh\". Không → người mời tự chọn chi nhánh."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            }
+          }
+        }
+      },
       "SecretString": {
         "type": "string",
         "format": "password",
         "description": "Chuỗi bí mật. Đọc giá trị thật bằng [`SecretString::expose`] — chỉ ở đúng chỗ cần dùng."
+      },
+      "SentInvitation": {
+        "type": "object",
+        "description": "Kết quả mời / gửi lại. `invite_path` chỉ trả **1 lần** (DB không giữ token).",
+        "required": [
+          "invitation",
+          "invite_path"
+        ],
+        "properties": {
+          "invitation": {
+            "$ref": "#/components/schemas/InvitationView"
+          },
+          "invite_path": {
+            "type": "string",
+            "description": "`/invite/{token}`: web ghép với địa chỉ trang để chủ chuỗi sao chép."
+          }
+        }
       },
       "SessionView": {
         "type": "object",
@@ -1716,6 +3107,32 @@
               "null"
             ],
             "description": "Bỏ trống = xoá số điện thoại."
+          }
+        }
+      },
+      "UpdateMemberInput": {
+        "type": "object",
+        "required": [
+          "all_branches",
+          "permissions"
+        ],
+        "properties": {
+          "all_branches": {
+            "type": "boolean",
+            "description": "Mọi chi nhánh, kể cả chi nhánh mở sau này."
+          },
+          "branch_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BranchId"
+            },
+            "description": "Bắt buộc ít nhất 1 khi `all_branches = false`."
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            }
           }
         }
       },

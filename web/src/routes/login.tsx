@@ -5,11 +5,10 @@ import { ApiError, api, errorMessage, unwrap } from "@/api/client";
 import { AuthLayout, Field, FormError } from "@/components/auth-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { meQuery, safeRedirect } from "@/lib/auth";
+import { loginSearch, meQuery, safeRedirect } from "@/lib/auth";
 
 export const Route = createFileRoute("/login")({
-  validateSearch: (s: Record<string, unknown>): { redirect?: string } =>
-    typeof s.redirect === "string" ? { redirect: s.redirect } : {},
+  validateSearch: loginSearch,
   beforeLoad: async ({ context, search }) => {
     if (await context.queryClient.ensureQueryData(meQuery)) throw redirect({ to: safeRedirect(search.redirect) });
   },
@@ -20,7 +19,7 @@ function Login() {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(search.email ?? "");
   const [password, setPassword] = useState("");
 
   const login = useMutation({
@@ -31,7 +30,7 @@ function Login() {
     },
     onError: (err) => {
       if (err instanceof ApiError && err.code === "email_unverified") {
-        navigate({ to: "/verify", search: { email: email.trim() } });
+        navigate({ to: "/verify", search: { email: email.trim(), redirect: search.redirect } });
       }
     },
   });
@@ -42,7 +41,7 @@ function Login() {
       footer={
         <>
           Chưa có tài khoản?{" "}
-          <Link to="/register" className="font-medium text-foreground underline-offset-4 hover:underline">
+          <Link to="/register" search={{ redirect: search.redirect }} className="font-medium text-foreground underline-offset-4 hover:underline">
             Đăng ký
           </Link>
         </>

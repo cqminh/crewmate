@@ -12,7 +12,8 @@ fn week(open: &str, close: &str) -> Value {
     Value::Array(vec![day; 7])
 }
 
-/// Thêm `email` làm nhân viên chuỗi (thay cho luồng mời, sẽ có ở phần 2).
+/// Thêm `email` làm nhân viên chuỗi thẳng trong DB (để thử cả quyền mà luồng mời không cho, vd menu chỉ chủ
+/// chuỗi). Luồng mời thật: `tests/team.rs`.
 async fn add_staff(
     pool: &PgPool,
     chain: &str,
@@ -298,7 +299,7 @@ async fn staff_see_only_what_they_are_given(pool: PgPool) {
     // "apps" là menu chỉ chủ chuỗi: có dòng quyền cũng không thấy.
     assert_eq!(
         detail.body["menus"],
-        json!([{ "key": "settings", "label": "Cài đặt", "level": "view" }])
+        json!([{ "key": "settings", "label": "Cài đặt", "level": "view", "owner_only": false }])
     );
     assert_eq!(detail.body["me"]["branch_ids"], json!([b1]));
 

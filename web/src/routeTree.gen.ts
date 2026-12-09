@@ -17,11 +17,13 @@ import { Route as ResetRouteImport } from './routes/reset'
 import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAccountRouteImport } from './routes/_app/account'
+import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as AppCChainIdRouteImport } from './routes/_app/c/$chainId'
 import { Route as AppChainsNewRouteImport } from './routes/_app/chains/new'
 import { Route as AppCChainIdIndexRouteImport } from './routes/_app/c/$chainId/index'
 import { Route as AppCChainIdSplatRouteImport } from './routes/_app/c/$chainId/$'
 import { Route as AppCChainIdSettingsRouteImport } from './routes/_app/c/$chainId/settings'
+import { Route as AppCChainIdTeamRouteImport } from './routes/_app/c/$chainId/team'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -62,6 +64,11 @@ const AppAccountRoute = AppAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => AppRoute,
 } as any)
+const InviteTokenRoute = InviteTokenRouteImport.update({
+  id: '/invite/$token',
+  path: '/invite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppCChainIdRoute = AppCChainIdRouteImport.update({
   id: '/c/$chainId',
   path: '/c/$chainId',
@@ -87,6 +94,11 @@ const AppCChainIdSettingsRoute = AppCChainIdSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AppCChainIdRoute,
 } as any)
+const AppCChainIdTeamRoute = AppCChainIdTeamRouteImport.update({
+  id: '/team',
+  path: '/team',
+  getParentRoute: () => AppCChainIdRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -96,10 +108,12 @@ export interface FileRoutesByFullPath {
   '/reset': typeof ResetRoute
   '/verify': typeof VerifyRoute
   '/account': typeof AppAccountRoute
+  '/invite/$token': typeof InviteTokenRoute
   '/c/$chainId': typeof AppCChainIdRouteWithChildren
   '/chains/new': typeof AppChainsNewRoute
   '/c/$chainId/$': typeof AppCChainIdSplatRoute
   '/c/$chainId/settings': typeof AppCChainIdSettingsRoute
+  '/c/$chainId/team': typeof AppCChainIdTeamRoute
   '/c/$chainId/': typeof AppCChainIdIndexRoute
 }
 export interface FileRoutesByTo {
@@ -109,10 +123,12 @@ export interface FileRoutesByTo {
   '/reset': typeof ResetRoute
   '/verify': typeof VerifyRoute
   '/account': typeof AppAccountRoute
+  '/invite/$token': typeof InviteTokenRoute
   '/': typeof AppIndexRoute
   '/chains/new': typeof AppChainsNewRoute
   '/c/$chainId/$': typeof AppCChainIdSplatRoute
   '/c/$chainId/settings': typeof AppCChainIdSettingsRoute
+  '/c/$chainId/team': typeof AppCChainIdTeamRoute
   '/c/$chainId': typeof AppCChainIdIndexRoute
 }
 export interface FileRoutesById {
@@ -124,11 +140,13 @@ export interface FileRoutesById {
   '/reset': typeof ResetRoute
   '/verify': typeof VerifyRoute
   '/_app/account': typeof AppAccountRoute
+  '/invite/$token': typeof InviteTokenRoute
   '/_app/': typeof AppIndexRoute
   '/_app/c/$chainId': typeof AppCChainIdRouteWithChildren
   '/_app/chains/new': typeof AppChainsNewRoute
   '/_app/c/$chainId/$': typeof AppCChainIdSplatRoute
   '/_app/c/$chainId/settings': typeof AppCChainIdSettingsRoute
+  '/_app/c/$chainId/team': typeof AppCChainIdTeamRoute
   '/_app/c/$chainId/': typeof AppCChainIdIndexRoute
 }
 export interface FileRouteTypes {
@@ -141,10 +159,12 @@ export interface FileRouteTypes {
     | '/reset'
     | '/verify'
     | '/account'
+    | '/invite/$token'
     | '/c/$chainId'
     | '/chains/new'
     | '/c/$chainId/$'
     | '/c/$chainId/settings'
+    | '/c/$chainId/team'
     | '/c/$chainId/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -154,10 +174,12 @@ export interface FileRouteTypes {
     | '/reset'
     | '/verify'
     | '/account'
+    | '/invite/$token'
     | '/'
     | '/chains/new'
     | '/c/$chainId/$'
     | '/c/$chainId/settings'
+    | '/c/$chainId/team'
     | '/c/$chainId'
   id:
     | '__root__'
@@ -168,11 +190,13 @@ export interface FileRouteTypes {
     | '/reset'
     | '/verify'
     | '/_app/account'
+    | '/invite/$token'
     | '/_app/'
     | '/_app/c/$chainId'
     | '/_app/chains/new'
     | '/_app/c/$chainId/$'
     | '/_app/c/$chainId/settings'
+    | '/_app/c/$chainId/team'
     | '/_app/c/$chainId/'
   fileRoutesById: FileRoutesById
 }
@@ -183,6 +207,7 @@ export interface RootRouteChildren {
   RegisterRoute: typeof RegisterRoute
   ResetRoute: typeof ResetRoute
   VerifyRoute: typeof VerifyRoute
+  InviteTokenRoute: typeof InviteTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -243,6 +268,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountRouteImport
       parentRoute: typeof AppRoute
     }
+    '/invite/$token': {
+      id: '/invite/$token'
+      path: '/invite/$token'
+      fullPath: '/invite/$token'
+      preLoaderRoute: typeof InviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app/c/$chainId': {
       id: '/_app/c/$chainId'
       path: '/c/$chainId'
@@ -278,18 +310,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCChainIdSettingsRouteImport
       parentRoute: typeof AppCChainIdRoute
     }
+    '/_app/c/$chainId/team': {
+      id: '/_app/c/$chainId/team'
+      path: '/team'
+      fullPath: '/c/$chainId/team'
+      preLoaderRoute: typeof AppCChainIdTeamRouteImport
+      parentRoute: typeof AppCChainIdRoute
+    }
   }
 }
 
 interface AppCChainIdRouteChildren {
   AppCChainIdSplatRoute: typeof AppCChainIdSplatRoute
   AppCChainIdSettingsRoute: typeof AppCChainIdSettingsRoute
+  AppCChainIdTeamRoute: typeof AppCChainIdTeamRoute
   AppCChainIdIndexRoute: typeof AppCChainIdIndexRoute
 }
 
 const AppCChainIdRouteChildren: AppCChainIdRouteChildren = {
   AppCChainIdSplatRoute: AppCChainIdSplatRoute,
   AppCChainIdSettingsRoute: AppCChainIdSettingsRoute,
+  AppCChainIdTeamRoute: AppCChainIdTeamRoute,
   AppCChainIdIndexRoute: AppCChainIdIndexRoute,
 }
 
@@ -320,6 +361,7 @@ const rootRouteChildren: RootRouteChildren = {
   RegisterRoute: RegisterRoute,
   ResetRoute: ResetRoute,
   VerifyRoute: VerifyRoute,
+  InviteTokenRoute: InviteTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -8,6 +8,13 @@ export type Branch = components["schemas"]["BranchView"];
 export type BranchInput = components["schemas"]["BranchInput"];
 export type DayHours = components["schemas"]["DayHours"];
 export type Niche = components["schemas"]["Niche"];
+export type MenuView = components["schemas"]["MenuView"];
+export type Permission = components["schemas"]["Permission"];
+export type Level = components["schemas"]["Level"];
+export type Member = components["schemas"]["MemberView"];
+export type Invitation = components["schemas"]["InvitationView"];
+export type InvitationPreview = components["schemas"]["InvitationPreview"];
+export type Role = components["schemas"]["RoleView"];
 
 /** Chuỗi tôi là thành viên. */
 export const chainsQuery = queryOptions({
@@ -28,6 +35,33 @@ export const branchesQuery = (chainId: string) =>
     queryFn: async () =>
       unwrap(await api.GET("/api/chains/{chain_id}/branches", { params: { path: { chain_id: chainId } } })),
   });
+
+export const membersQuery = (chainId: string) =>
+  queryOptions({
+    queryKey: ["chains", chainId, "members"],
+    queryFn: async () =>
+      unwrap(await api.GET("/api/chains/{chain_id}/members", { params: { path: { chain_id: chainId } } })),
+  });
+
+export const invitationsQuery = (chainId: string) =>
+  queryOptions({
+    queryKey: ["chains", chainId, "invitations"],
+    queryFn: async () =>
+      unwrap(await api.GET("/api/chains/{chain_id}/invitations", { params: { path: { chain_id: chainId } } })),
+  });
+
+export const rolesQuery = (chainId: string) =>
+  queryOptions({
+    queryKey: ["chains", chainId, "roles"],
+    queryFn: async () =>
+      unwrap(await api.GET("/api/chains/{chain_id}/roles", { params: { path: { chain_id: chainId } } })),
+  });
+
+/** Lời mời đang chờ gửi tới email của tôi. */
+export const myInvitationsQuery = queryOptions({
+  queryKey: ["my-invitations"],
+  queryFn: async () => unwrap(await api.GET("/api/me/invitations")),
+});
 
 export const nichesQuery = queryOptions({
   queryKey: ["niches"],

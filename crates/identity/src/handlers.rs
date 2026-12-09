@@ -39,6 +39,7 @@ const LOGIN_FAILS_PER_EMAIL: Limit = Limit::new(10, 900);
 const CODE_ENTRY_PER_IP: Limit = Limit::new(30, 900);
 const CODE_REQUEST_PER_IP: Limit = Limit::new(20, 3600);
 const PASSWORD_CHANGE_PER_USER: Limit = Limit::new(10, 900);
+const REAUTH_PER_USER: Limit = Limit::new(10, 900);
 
 const CODE_SENT: &str = "Nếu email hợp lệ, mã 6 số đã được gửi tới hộp thư. Mã có hạn 15 phút.";
 
@@ -56,6 +57,7 @@ where
         .route("/auth/reset", Access::Public, post(reset))
         .route("/auth/resend-code", Access::Public, post(resend_code))
         .route("/auth/password", Access::User, post(change_password))
+        .route("/auth/reauth", Access::User, post(reauth))
         .route("/auth/sessions", Access::User, get(list_sessions))
         .route("/auth/sessions/{id}", Access::User, delete(revoke_session))
         .route("/me", Access::User, get(me))
@@ -108,6 +110,11 @@ pub struct ChangePasswordInput {
     pub new_password: SecretString,
 }
 
+#[derive(Deserialize, ToSchema)]
+pub struct ReauthInput {
+    pub password: SecretString,
+}
+
 #[derive(Serialize, ToSchema)]
 pub struct MessageResponse {
     pub message: String,
@@ -141,7 +148,7 @@ pub struct SessionView {
 // ---------- Kiểm đầu vào ----------
 
 /// Chuẩn hoá email (cắt khoảng trắng, chữ thường) + kiểm dạng cơ bản.
-fn normalize_email(raw: &str) -> Result<String, ApiError> {
+pub fn normalize_email(raw: &str) -> Result<String, ApiError> {
     let email = raw.trim().to_lowercase();
     let ok = email.len() <= 254
         && !email.chars().any(char::is_whitespace)
@@ -723,6 +730,47 @@ pub async fn change_password(
             &user.name,
             identity.0.app_url.as_deref(),
         ));
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Xác nhận lại mật khẩu trước việc nhạy cảm (mời / gỡ thành viên…): có hiệu lực 15 phút trong phiên này.
+#[utoipa::path(post, path = "/api/auth/reauth", tag = "auth", request_body = ReauthInput,
+    responses((status = 204), (status = 400, body = ErrorBody), (status = 401, body = ErrorBody), (status = 429, body = ErrorBody)))]
+pub async fn reauth(
+    State(identity): State<Identity>,
+    client: ClientInfo,
+    user: CurrentUser,
+    Json(input): Json<ReauthInput>,
+) -> ApiResult<StatusCode> {
+    let db = identity.db();
+    ratelimit::hit(
+        db,
+        &format!("reauth:user:{}", user.user_id),
+        REAUTH_PER_USER,
+    )
+    .await?;
+    let current: Option<String> = sqlx::query_scalar(
+        "SELECT password_hash FROM user_identities WHERE user_id = $1 AND provider = 'password'",
+    )
+    .bind(user.user_id)
+    .fetch_optional(db)
+    .await?
+    .flatten();
+    if !password::verify(input.password, current).await {
+        audit::record(
+            db,
+            Event::new(Actor::User(user.user_id), "auth.reauth_failed").ip(client.ip_string()),
+        )
+        .await?;
+        return Err(ApiError::bad_request(
+            "wrong_password",
+            "Mật khẩu không đúng.",
+        ));
+    }
+    sqlx::query("UPDATE sessions SET reauth_at = now() WHERE id = $1")
+        .bind(user.session_id)
+        .execute(db)
+        .await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

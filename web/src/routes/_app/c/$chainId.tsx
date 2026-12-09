@@ -36,8 +36,8 @@ function ChainLayout() {
             <LayoutDashboard className="size-4" /> Tổng quan
           </NavLink>
           {chain.menus.map((m) =>
-            m.key === "settings" ? (
-              <NavLink key={m.key} to="/c/$chainId/settings" params={{ chainId }}>
+            m.key === "settings" || m.key === "team" ? (
+              <NavLink key={m.key} to={m.key === "team" ? "/c/$chainId/team" : "/c/$chainId/settings"} params={{ chainId }}>
                 {m.label}
               </NavLink>
             ) : (
@@ -56,7 +56,7 @@ function ChainLayout() {
 }
 
 function NavLink(props: {
-  to: "/c/$chainId" | "/c/$chainId/settings" | "/c/$chainId/$";
+  to: "/c/$chainId" | "/c/$chainId/settings" | "/c/$chainId/team" | "/c/$chainId/$";
   params: { chainId: string; _splat?: string };
   exact?: boolean;
   children: React.ReactNode;

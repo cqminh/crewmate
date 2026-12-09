@@ -40,7 +40,11 @@ pub struct AppState {
 impl AppState {
     pub fn new(db: PgPool, config: Config, identity: Identity) -> Self {
         Self {
-            org: Org::new(db.clone()),
+            org: Org::new(
+                db.clone(),
+                identity.mailer().clone(),
+                identity.app_url().map(str::to_owned),
+            ),
             db,
             config: Arc::new(config),
             identity,

@@ -9,9 +9,9 @@ mod session;
 
 use std::{sync::Arc, time::Duration};
 
-use axum::extract::FromRef;
+use axum::{extract::FromRef, http::StatusCode};
 use chrono::{DateTime, Utc};
-use crewmate_kernel::{Config, ids::UserId, mail::Mailer, ratelimit};
+use crewmate_kernel::{ApiError, ApiResult, Config, ids::UserId, mail::Mailer, ratelimit};
 use serde::Serialize;
 use sqlx::{PgPool, migrate::Migrator};
 use utoipa::{OpenApi, ToSchema};
@@ -19,7 +19,7 @@ use uuid::Uuid;
 
 pub use codes::CodePurpose;
 pub use guard::{Access, ApiRouter, CHAIN_PREFIX, RouteInfo, resolve_principal};
-pub use handlers::{MeResponse, MessageResponse, SessionView, UserView};
+pub use handlers::{MeResponse, MessageResponse, SessionView, UserView, normalize_email};
 pub use session::CookieSettings;
 
 pub static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
@@ -51,6 +51,25 @@ pub struct CurrentUser {
     pub system_role: SystemRole,
     /// Lần gần nhất nhập lại mật khẩu trong phiên này.
     pub reauth_at: DateTime<Utc>,
+}
+
+/// Xác nhận lại mật khẩu có hiệu lực trong bao lâu.
+pub const REAUTH_MINUTES: i64 = 15;
+
+impl CurrentUser {
+    /// Việc nhạy cảm (mời / gỡ thành viên, key…): phải nhập lại mật khẩu trong [`REAUTH_MINUTES`] phút gần nhất.
+    /// Chưa → 403 `reauth_required`; web hỏi mật khẩu (`POST /api/auth/reauth`) rồi gửi lại.
+    pub fn require_recent_auth(&self) -> ApiResult<()> {
+        if Utc::now() - self.reauth_at <= chrono::Duration::minutes(REAUTH_MINUTES) {
+            Ok(())
+        } else {
+            Err(ApiError::new(
+                StatusCode::FORBIDDEN,
+                "reauth_required",
+                "Vui lòng nhập lại mật khẩu để tiếp tục.",
+            ))
+        }
+    }
 }
 
 /// Dịch vụ tài khoản, gắn vào state của server.
@@ -86,6 +105,16 @@ impl Identity {
 
     pub fn cookie(&self) -> &CookieSettings {
         &self.0.cookie
+    }
+
+    /// Bộ gửi email dùng chung (các crate khác gửi email qua đây).
+    pub fn mailer(&self) -> &Arc<Mailer> {
+        &self.0.mailer
+    }
+
+    /// Địa chỉ web để chèn link vào email.
+    pub fn app_url(&self) -> Option<&str> {
+        self.0.app_url.as_deref()
     }
 
     /// Dọn phiên hết hạn, mã email cũ, bộ đếm tần suất cũ — mỗi giờ.
@@ -138,6 +167,7 @@ where
         handlers::reset,
         handlers::resend_code,
         handlers::change_password,
+        handlers::reauth,
         handlers::list_sessions,
         handlers::revoke_session,
         handlers::me,

@@ -6,15 +6,15 @@ import { AuthLayout, Field, FormError } from "@/components/auth-layout";
 import { CodeInput } from "@/components/code-input";
 import { ResendCode } from "@/components/resend-code";
 import { Button } from "@/components/ui/button";
-import { emailSearch, meQuery } from "@/lib/auth";
+import { meQuery, safeRedirect, verifySearch } from "@/lib/auth";
 
 export const Route = createFileRoute("/verify")({
-  validateSearch: emailSearch,
+  validateSearch: verifySearch,
   component: Verify,
 });
 
 function Verify() {
-  const { email } = Route.useSearch();
+  const { email, redirect } = Route.useSearch();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [code, setCode] = useState("");
@@ -23,7 +23,7 @@ function Verify() {
     mutationFn: async () => unwrap(await api.POST("/api/auth/verify", { body: { email, code } })),
     onSuccess: (data) => {
       queryClient.setQueryData(meQuery.queryKey, data.user);
-      navigate({ to: "/" });
+      navigate({ to: safeRedirect(redirect) });
     },
   });
 
@@ -37,7 +37,7 @@ function Verify() {
         </>
       }
       footer={
-        <Link to="/register" className="underline-offset-4 hover:underline">
+        <Link to="/register" search={{ email, redirect }} className="underline-offset-4 hover:underline">
           Sai email? Đăng ký lại
         </Link>
       }

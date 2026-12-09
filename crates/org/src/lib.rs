@@ -6,44 +6,76 @@
 //! - handler chỉ lấy `chain_id` từ `ChainCtx`, mọi truy vấn có `chain_id`;
 //! - bảng con nối bảng cha bằng khoá ngoại kép `(chain_id, x_id)`.
 
+mod access;
 mod branches;
 mod chains;
 mod ctx;
+mod invitations;
+mod mails;
+mod members;
 pub mod menu;
 pub mod niche;
+mod roles;
 mod validate;
+
+use std::sync::Arc;
 
 use axum::{
     extract::FromRef,
-    routing::{get, post},
+    routing::{delete, get, patch, post},
 };
 use crewmate_identity::{Access, ApiRouter};
+use crewmate_kernel::mail::Mailer;
 use sqlx::{PgPool, migrate::Migrator};
 use utoipa::OpenApi;
 
+pub use access::Permission;
 pub use branches::{BranchInput, BranchStatus, BranchView};
 pub use chains::{
     ChainDetail, ChainStatus, ChainSummary, CreateChainInput, MenuView, MyMembership,
-    PermissionView, UpdateChainInput,
+    UpdateChainInput,
 };
 pub use ctx::{ChainCtx, Level, chain_locked, resolve_chain};
+pub use invitations::{
+    AcceptedInvitation, CreateInvitationInput, InvitationPreview, InvitationStatus, InvitationView,
+    SentInvitation,
+};
+pub use members::{MemberKind, MemberStatus, MemberView, UpdateMemberInput};
+pub use roles::{RoleInput, RoleView};
 pub use validate::DayHours;
 
 pub static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 
 /// Dịch vụ chuỗi / thành viên, gắn vào state của server.
 #[derive(Clone)]
-pub struct Org {
+pub struct Org(Arc<Inner>);
+
+struct Inner {
     db: PgPool,
+    mailer: Arc<Mailer>,
+    /// Địa chỉ web để chèn link vào email (trống khi dev chưa có).
+    app_url: Option<String>,
 }
 
 impl Org {
-    pub fn new(db: PgPool) -> Self {
-        Self { db }
+    pub fn new(db: PgPool, mailer: Arc<Mailer>, app_url: Option<String>) -> Self {
+        Self(Arc::new(Inner {
+            db,
+            mailer,
+            app_url,
+        }))
     }
 
     pub fn db(&self) -> &PgPool {
-        &self.db
+        &self.0.db
+    }
+
+    fn mailer(&self) -> &Arc<Mailer> {
+        &self.0.mailer
+    }
+
+    fn app_url(&self) -> Option<&str> {
+        self.0.app_url.as_deref()
     }
 }
 
@@ -72,7 +104,7 @@ where
         .route(
             "/chains/{chain_id}/branches/{branch_id}",
             Access::Chain,
-            axum::routing::patch(branches::update_branch),
+            patch(branches::update_branch),
         )
         .route(
             "/chains/{chain_id}/branches/{branch_id}/close",
@@ -83,6 +115,61 @@ where
             "/chains/{chain_id}/branches/{branch_id}/reopen",
             Access::Chain,
             post(branches::reopen_branch),
+        )
+        .route(
+            "/chains/{chain_id}/members",
+            Access::Chain,
+            get(members::list_members),
+        )
+        .route(
+            "/chains/{chain_id}/members/{member_id}",
+            Access::Chain,
+            patch(members::update_member).delete(members::remove_member),
+        )
+        .route(
+            "/chains/{chain_id}/invitations",
+            Access::Chain,
+            get(invitations::list_invitations).post(invitations::create_invitation),
+        )
+        .route(
+            "/chains/{chain_id}/invitations/{invitation_id}",
+            Access::Chain,
+            delete(invitations::revoke_invitation),
+        )
+        .route(
+            "/chains/{chain_id}/invitations/{invitation_id}/resend",
+            Access::Chain,
+            post(invitations::resend_invitation),
+        )
+        .route(
+            "/chains/{chain_id}/roles",
+            Access::Chain,
+            get(roles::list_roles).post(roles::create_role),
+        )
+        .route(
+            "/chains/{chain_id}/roles/{role_id}",
+            Access::Chain,
+            patch(roles::update_role).delete(roles::delete_role),
+        )
+        .route(
+            "/invitations/{token}",
+            Access::Public,
+            get(invitations::preview_invitation),
+        )
+        .route(
+            "/me/invitations",
+            Access::User,
+            get(invitations::my_invitations),
+        )
+        .route(
+            "/me/invitations/{invitation_id}/accept",
+            Access::User,
+            post(invitations::accept_invitation),
+        )
+        .route(
+            "/me/invitations/{invitation_id}/decline",
+            Access::User,
+            post(invitations::decline_invitation),
         )
 }
 
@@ -99,6 +186,21 @@ where
         branches::update_branch,
         branches::close_branch,
         branches::reopen_branch,
+        members::list_members,
+        members::update_member,
+        members::remove_member,
+        invitations::list_invitations,
+        invitations::create_invitation,
+        invitations::resend_invitation,
+        invitations::revoke_invitation,
+        invitations::preview_invitation,
+        invitations::my_invitations,
+        invitations::accept_invitation,
+        invitations::decline_invitation,
+        roles::list_roles,
+        roles::create_role,
+        roles::update_role,
+        roles::delete_role,
     ),
     tags((name = "org", description = "Chuỗi, chi nhánh, thành viên, quyền"))
 )]

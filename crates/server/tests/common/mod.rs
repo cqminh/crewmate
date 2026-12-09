@@ -114,6 +114,10 @@ impl Browser {
         self.call(Method::PATCH, path, Some(body)).await
     }
 
+    pub async fn delete(&mut self, path: &str) -> Res {
+        self.call(Method::DELETE, path, None).await
+    }
+
     /// Tạo chuỗi (ngách "Khác", 1 chi nhánh) → id chuỗi.
     pub async fn create_chain(&mut self, name: &str) -> String {
         let r = self

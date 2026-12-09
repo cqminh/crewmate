@@ -5,24 +5,26 @@ import { api, errorMessage, unwrap } from "@/api/client";
 import { AuthLayout, Field, FormError } from "@/components/auth-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { meQuery } from "@/lib/auth";
+import { loginSearch, meQuery, safeRedirect } from "@/lib/auth";
 
 export const Route = createFileRoute("/register")({
-  beforeLoad: async ({ context }) => {
-    if (await context.queryClient.ensureQueryData(meQuery)) throw redirect({ to: "/" });
+  validateSearch: loginSearch,
+  beforeLoad: async ({ context, search }) => {
+    if (await context.queryClient.ensureQueryData(meQuery)) throw redirect({ to: safeRedirect(search.redirect) });
   },
   component: Register,
 });
 
 function Register() {
+  const search = Route.useSearch();
   const navigate = useNavigate();
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(search.email ?? "");
   const [password, setPassword] = useState("");
 
   const register = useMutation({
     mutationFn: async () => unwrap(await api.POST("/api/auth/register", { body: { name, email, password } })),
-    onSuccess: () => navigate({ to: "/verify", search: { email: email.trim() } }),
+    onSuccess: () => navigate({ to: "/verify", search: { email: email.trim(), redirect: search.redirect } }),
   });
 
   return (
@@ -31,7 +33,7 @@ function Register() {
       footer={
         <>
           Đã có tài khoản?{" "}
-          <Link to="/login" className="font-medium text-foreground underline-offset-4 hover:underline">
+          <Link to="/login" search={{ redirect: search.redirect }} className="font-medium text-foreground underline-offset-4 hover:underline">
             Đăng nhập
           </Link>
         </>

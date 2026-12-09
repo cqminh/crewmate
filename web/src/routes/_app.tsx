@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, Outlet, createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { api, ensureOk } from "@/api/client";
+import { ReauthProvider } from "@/components/reauth";
 import { Button } from "@/components/ui/button";
 import { meQuery } from "@/lib/auth";
 
@@ -48,7 +49,9 @@ function AppLayout() {
         </div>
       </header>
       <main className="mx-auto max-w-6xl p-4 md:p-6">
-        <Outlet />
+        <ReauthProvider>
+          <Outlet />
+        </ReauthProvider>
       </main>
     </div>
   );

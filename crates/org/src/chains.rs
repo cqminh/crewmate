@@ -19,6 +19,7 @@ use uuid::Uuid;
 
 use crate::{
     ChainCtx, Level, Org,
+    access::Permission,
     branches::BranchInput,
     menu::{self, Menu},
     niche::{self, Niche},
@@ -109,12 +110,6 @@ pub struct UpdateChainInput {
     pub phone: Option<String>,
 }
 
-#[derive(Serialize, ToSchema)]
-pub struct PermissionView {
-    pub menu: String,
-    pub level: Level,
-}
-
 /// Quyền của tôi trong chuỗi.
 #[derive(Serialize, ToSchema)]
 pub struct MyMembership {
@@ -125,7 +120,7 @@ pub struct MyMembership {
     /// Chi nhánh được vào khi `all_branches = false`.
     pub branch_ids: Vec<BranchId>,
     /// Chủ chuỗi: rỗng (có mọi quyền).
-    pub permissions: Vec<PermissionView>,
+    pub permissions: Vec<Permission>,
 }
 
 /// Menu tôi được thấy, theo thứ tự hiện trên thanh bên.
@@ -134,6 +129,8 @@ pub struct MenuView {
     pub key: String,
     pub label: String,
     pub level: Level,
+    /// Chỉ chủ chuỗi thấy; không giao được cho thành viên khác.
+    pub owner_only: bool,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -359,10 +356,10 @@ pub async fn get_chain(State(org): State<Org>, ctx: ChainCtx) -> ApiResult<Json<
     .fetch_one(org.db())
     .await?;
 
-    let mut permissions: Vec<PermissionView> = ctx
+    let mut permissions: Vec<Permission> = ctx
         .permissions()
         .filter(|(k, _)| ctx.level(k).is_some())
-        .map(|(k, level)| PermissionView {
+        .map(|(k, level)| Permission {
             menu: k.to_owned(),
             level,
         })
@@ -375,6 +372,7 @@ pub async fn get_chain(State(org): State<Org>, ctx: ChainCtx) -> ApiResult<Json<
                 key: m.key.into(),
                 label: m.label.into(),
                 level,
+                owner_only: m.owner_only,
             })
         })
         .collect();

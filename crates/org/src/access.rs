@@ -190,7 +190,10 @@ mod tests {
     use super::*;
 
     fn catalog() -> Catalog {
-        Catalog::new(crate::core_apps::apps(), vec![])
+        Catalog::new(
+            [crate::core_apps::apps(), crate::core_apps::trailing_apps()].concat(),
+            vec![],
+        )
     }
 
     fn p(menu: &str, level: Level) -> Permission {

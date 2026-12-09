@@ -1622,6 +1622,767 @@
         }
       }
     },
+    "/api/chains/{chain_id}/knowledge/docs": {
+      "get": {
+        "tags": [
+          "knowledge"
+        ],
+        "summary": "Tài liệu của chuỗi (không kèm nội dung), mới sửa trước.",
+        "operationId": "list_docs",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "folder_id",
+            "in": "query",
+            "description": "Chỉ tài liệu trong thư mục này.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/FolderId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DocSummary"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "knowledge"
+        ],
+        "summary": "Thêm tài liệu: lưu + cắt đoạn để tìm kiếm.",
+        "operationId": "create_doc",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocView"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/knowledge/docs/{doc_id}": {
+      "get": {
+        "tags": [
+          "knowledge"
+        ],
+        "summary": "1 tài liệu kèm nội dung.",
+        "operationId": "get_doc",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/DocId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocView"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "knowledge"
+        ],
+        "summary": "Xoá tài liệu (cả các đoạn): agent không tìm thấy nó nữa ngay lập tức.",
+        "operationId": "delete_doc",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/DocId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "knowledge"
+        ],
+        "summary": "Sửa tài liệu (gửi đủ các trường): lưu + cắt lại đoạn. Đổi `folder_id` = chuyển thư mục.",
+        "operationId": "update_doc",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/DocId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocView"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/knowledge/folders": {
+      "get": {
+        "tags": [
+          "knowledge"
+        ],
+        "summary": "Thư mục tri thức của chuỗi, theo tên.",
+        "operationId": "list_folders",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FolderView"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "knowledge"
+        ],
+        "summary": "Thêm thư mục. Tên không trùng trong chuỗi (không phân biệt hoa thường).",
+        "operationId": "create_folder",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderView"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/knowledge/folders/{folder_id}": {
+      "delete": {
+        "tags": [
+          "knowledge"
+        ],
+        "summary": "Xoá thư mục rỗng. Còn tài liệu → 409 `folder_not_empty` (chuyển / xoá tài liệu trước).",
+        "operationId": "delete_folder",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "folder_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/FolderId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "knowledge"
+        ],
+        "summary": "Đổi tên thư mục.",
+        "operationId": "rename_folder",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "folder_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/FolderId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/knowledge/search": {
+      "get": {
+        "tags": [
+          "knowledge"
+        ],
+        "summary": "Tìm thử trong tri thức (như agent sẽ tìm).",
+        "operationId": "search_handler",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Câu tìm (2–200 ký tự). Không cần dấu.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "folder_id",
+            "in": "query",
+            "description": "Chỉ tìm trong thư mục này.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/FolderId"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Số đoạn tối đa (mặc định 5, tối đa 20).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SearchHit"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/chains/{chain_id}/members": {
       "get": {
         "tags": [
@@ -2880,6 +3641,130 @@
           }
         }
       },
+      "DocId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "Tài liệu tri thức."
+      },
+      "DocInput": {
+        "type": "object",
+        "required": [
+          "folder_id",
+          "title",
+          "kind",
+          "content"
+        ],
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "Chữ thuần / markdown, tối đa 50.000 ký tự. Dòng bắt đầu bằng `#` là tiêu đề mục."
+          },
+          "folder_id": {
+            "$ref": "#/components/schemas/FolderId"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DocKind"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "DocKind": {
+        "type": "string",
+        "description": "Loại tài liệu: để lọc và để agent biết đây là gì.",
+        "enum": [
+          "faq",
+          "policy",
+          "info"
+        ]
+      },
+      "DocSummary": {
+        "type": "object",
+        "description": "Tài liệu trong danh sách (không kèm nội dung).",
+        "required": [
+          "id",
+          "folder_id",
+          "title",
+          "kind",
+          "chars",
+          "updated_at",
+          "updated_by_name"
+        ],
+        "properties": {
+          "chars": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Số ký tự nội dung."
+          },
+          "folder_id": {
+            "$ref": "#/components/schemas/FolderId"
+          },
+          "id": {
+            "$ref": "#/components/schemas/DocId"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DocKind"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_by_name": {
+            "type": "string"
+          }
+        }
+      },
+      "DocView": {
+        "type": "object",
+        "required": [
+          "id",
+          "folder_id",
+          "title",
+          "kind",
+          "content",
+          "chunk_count",
+          "created_at",
+          "updated_at",
+          "updated_by_name"
+        ],
+        "properties": {
+          "chunk_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Số đoạn đã cắt để tìm kiếm."
+          },
+          "content": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "folder_id": {
+            "$ref": "#/components/schemas/FolderId"
+          },
+          "id": {
+            "$ref": "#/components/schemas/DocId"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DocKind"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_by_name": {
+            "type": "string"
+          }
+        }
+      },
       "ErrorBody": {
         "type": "object",
         "description": "Thân lỗi trả về web: `{ \"error\": \"<mã>\", \"message\": \"<tiếng Việt>\" }`.",
@@ -2895,6 +3780,47 @@
           "message": {
             "type": "string",
             "description": "Câu tiếng Việt hiện cho người dùng."
+          }
+        }
+      },
+      "FolderId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "Thư mục tri thức."
+      },
+      "FolderInput": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "FolderView": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "doc_count",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "doc_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "$ref": "#/components/schemas/FolderId"
+          },
+          "name": {
+            "type": "string"
           }
         }
       },
@@ -3401,6 +4327,51 @@
           }
         }
       },
+      "SearchHit": {
+        "type": "object",
+        "description": "1 đoạn tìm được.",
+        "required": [
+          "doc_id",
+          "doc_title",
+          "kind",
+          "folder_id",
+          "chunk_no",
+          "heading",
+          "content",
+          "score"
+        ],
+        "properties": {
+          "chunk_no": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Thứ tự đoạn trong tài liệu (từ 0)."
+          },
+          "content": {
+            "type": "string"
+          },
+          "doc_id": {
+            "$ref": "#/components/schemas/DocId"
+          },
+          "doc_title": {
+            "type": "string"
+          },
+          "folder_id": {
+            "$ref": "#/components/schemas/FolderId"
+          },
+          "heading": {
+            "type": "string",
+            "description": "\"Tài liệu › Mục\"."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DocKind"
+          },
+          "score": {
+            "type": "number",
+            "format": "float",
+            "description": "Càng cao càng khớp (chỉ để so giữa các kết quả cùng 1 lần tìm)."
+          }
+        }
+      },
       "SecretString": {
         "type": "string",
         "format": "password",
@@ -3571,6 +4542,10 @@
     {
       "name": "org",
       "description": "Chuỗi, chi nhánh, thành viên, quyền"
+    },
+    {
+      "name": "knowledge",
+      "description": "Tri thức: thư mục, tài liệu, tìm kiếm"
     }
   ]
 }

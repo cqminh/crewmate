@@ -16,7 +16,7 @@ mod invitations;
 mod mails;
 mod members;
 mod roles;
-mod validate;
+pub mod validate;
 
 use std::sync::Arc;
 

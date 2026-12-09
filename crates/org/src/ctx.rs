@@ -299,7 +299,7 @@ mod tests {
     };
 
     fn catalog() -> Arc<Catalog> {
-        let mut apps = crate::core_apps::apps();
+        let mut apps = [crate::core_apps::apps(), crate::core_apps::trailing_apps()].concat();
         apps.push(Arc::new(Declared(&SHOP)) as Arc<dyn App>);
         Arc::new(Catalog::new(apps, vec![]))
     }

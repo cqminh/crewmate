@@ -57,14 +57,24 @@ function ChainLayout() {
 }
 
 /** Menu đã có màn hình riêng. Menu khác → trang "đang xây dựng". */
-const PAGES: Record<string, "/c/$chainId/settings" | "/c/$chainId/team" | "/c/$chainId/apps"> = {
+const PAGES: Record<
+  string,
+  "/c/$chainId/settings" | "/c/$chainId/team" | "/c/$chainId/apps" | "/c/$chainId/knowledge"
+> = {
   settings: "/c/$chainId/settings",
   team: "/c/$chainId/team",
   apps: "/c/$chainId/apps",
+  knowledge: "/c/$chainId/knowledge",
 };
 
 function NavLink(props: {
-  to: "/c/$chainId" | "/c/$chainId/settings" | "/c/$chainId/team" | "/c/$chainId/apps" | "/c/$chainId/$";
+  to:
+    | "/c/$chainId"
+    | "/c/$chainId/settings"
+    | "/c/$chainId/team"
+    | "/c/$chainId/apps"
+    | "/c/$chainId/knowledge"
+    | "/c/$chainId/$";
   params: { chainId: string; _splat?: string };
   exact?: boolean;
   children: React.ReactNode;

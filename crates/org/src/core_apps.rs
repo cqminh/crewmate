@@ -1,6 +1,6 @@
 //! App lõi (luôn cài, không gỡ được) + ngách "Khác". Đặc tả: `docs/09-core.md` mục 7.
 //!
-//! `core.knowledge` / `core.agents` tạm khai báo ở đây; chuyển về crate `knowledge` / `agents` khi có.
+//! `core.agents` tạm khai báo ở đây; chuyển về crate `agents` khi có. `core.knowledge` ở crate `knowledge`.
 
 use std::sync::Arc;
 
@@ -9,7 +9,6 @@ use crewmate_apps::{App, AppManifest, Category, Declared, Menu, Niche};
 pub const SETTINGS: &str = "core.settings";
 pub const TEAM: &str = "core.team";
 pub const APPS: &str = "core.apps";
-pub const KNOWLEDGE: &str = "core.knowledge";
 pub const AGENTS: &str = "core.agents";
 
 const fn core_app(
@@ -50,16 +49,6 @@ static AGENTS_APP: AppManifest = core_app(
         owner_only: false,
     }],
 );
-static KNOWLEDGE_APP: AppManifest = core_app(
-    KNOWLEDGE,
-    "Tri thức",
-    "Thư mục + tài liệu (FAQ, chính sách, thông tin tiệm) để agent tra cứu.",
-    &[Menu {
-        key: "knowledge",
-        label: "Tri thức",
-        owner_only: false,
-    }],
-);
 static APPS_APP: AppManifest = core_app(
     APPS,
     "Danh mục app",
@@ -81,12 +70,17 @@ static SETTINGS_APP: AppManifest = core_app(
     }],
 );
 
-/// App lõi, theo thứ tự menu trên thanh bên.
+/// App lõi đứng đầu nhóm lõi trên thanh bên (Đội ngũ, Agent).
 pub fn apps() -> Vec<Arc<dyn App>> {
     vec![
         Arc::new(Declared(&TEAM_APP)),
         Arc::new(Declared(&AGENTS_APP)),
-        Arc::new(Declared(&KNOWLEDGE_APP)),
+    ]
+}
+
+/// App lõi đứng cuối thanh bên (Danh mục app, Cài đặt). Server đăng ký sau các app lõi khác.
+pub fn trailing_apps() -> Vec<Arc<dyn App>> {
+    vec![
         Arc::new(Declared(&APPS_APP)),
         Arc::new(Declared(&SETTINGS_APP)),
     ]

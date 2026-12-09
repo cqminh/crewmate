@@ -13,6 +13,7 @@ crewmate-identity = { path = "crates/identity" }
 crewmate-org = { path = "crates/org" }
 crewmate-apps = { path = "crates/apps" }
 crewmate-commerce = { path = "crates/commerce" }
+crewmate-knowledge = { path = "crates/knowledge" }
 
 [profile.dev]
 # Biên dịch nhanh hơn trên Windows: bỏ thông tin debug của thư viện ngoài.

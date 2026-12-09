@@ -13,6 +13,7 @@ use axum::{
 use crewmate_apps::Catalog;
 use crewmate_identity::{Access, ApiRouter, Identity, RouteInfo, resolve_principal};
 use crewmate_kernel::{ApiError, ApiResult, Config, db, error::ErrorBody, http::ClientInfo};
+use crewmate_knowledge::Knowledge;
 use crewmate_org::{Org, resolve_chain};
 use serde::Serialize;
 use sqlx::{PgPool, migrate::Migrator};
@@ -36,12 +37,20 @@ pub struct AppState {
     pub config: Arc<Config>,
     pub identity: Identity,
     pub org: Org,
+    pub knowledge: Knowledge,
 }
 
 /// Mọi app + ngách của hệ thống. Thêm app = 1 dòng ở đây. Danh mục sai (thiếu app phụ thuộc,
 /// phụ thuộc vòng, trùng menu…) → panic lúc khởi động.
 pub fn catalog() -> Catalog {
-    let apps = [crewmate_org::core_apps::apps(), crewmate_commerce::apps()].concat();
+    // Thứ tự = thứ tự menu trên thanh bên (app nghiệp vụ luôn được xếp trước app lõi).
+    let apps = [
+        crewmate_org::core_apps::apps(),
+        crewmate_knowledge::apps(),
+        crewmate_org::core_apps::trailing_apps(),
+        crewmate_commerce::apps(),
+    ]
+    .concat();
     let niches = [
         crewmate_org::core_apps::niches(),
         crewmate_commerce::niches(),
@@ -59,6 +68,7 @@ impl AppState {
                 identity.app_url().map(str::to_owned),
                 Arc::new(catalog()),
             ),
+            knowledge: Knowledge::new(db.clone()),
             db,
             config: Arc::new(config),
             identity,
@@ -72,6 +82,12 @@ impl FromRef<AppState> for Identity {
     }
 }
 
+impl FromRef<AppState> for Knowledge {
+    fn from_ref(state: &AppState) -> Self {
+        state.knowledge.clone()
+    }
+}
+
 impl FromRef<AppState> for Org {
     fn from_ref(state: &AppState) -> Self {
         state.org.clone()
@@ -79,12 +95,13 @@ impl FromRef<AppState> for Org {
 }
 
 /// Migration của mọi crate, theo thứ tự phụ thuộc.
-pub fn migrators() -> [&'static Migrator; 4] {
+pub fn migrators() -> [&'static Migrator; 5] {
     [
         &db::MIGRATOR,
         &crewmate_audit::MIGRATOR,
         &crewmate_identity::MIGRATOR,
         &crewmate_org::MIGRATOR,
+        &crewmate_knowledge::MIGRATOR,
     ]
 }
 
@@ -104,6 +121,7 @@ pub fn openapi() -> utoipa::openapi::OpenApi {
     ApiDoc::openapi()
         .merge_from(crewmate_identity::ApiDoc::openapi())
         .merge_from(crewmate_org::ApiDoc::openapi())
+        .merge_from(crewmate_knowledge::ApiDoc::openapi())
 }
 
 pub fn openapi_json() -> String {
@@ -123,6 +141,7 @@ fn api_routes() -> ApiRouter<AppState> {
         )
         .merge(crewmate_identity::routes())
         .merge(crewmate_org::routes())
+        .merge(crewmate_knowledge::routes())
 }
 
 /// Bảng route `/api` + mức bảo vệ (cho test kiểm mọi route đều có guard).

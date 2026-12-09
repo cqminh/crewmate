@@ -32,6 +32,9 @@ import { Route as AppCChainIdAppsRouteImport } from './routes/_app/c/$chainId/ap
 import { Route as AppCChainIdKnowledgeRouteImport } from './routes/_app/c/$chainId/knowledge'
 import { Route as AppCChainIdSettingsRouteImport } from './routes/_app/c/$chainId/settings'
 import { Route as AppCChainIdTeamRouteImport } from './routes/_app/c/$chainId/team'
+import { Route as AppCChainIdAgentsIndexRouteImport } from './routes/_app/c/$chainId/agents.index'
+import { Route as AppCChainIdAgentsAgentIdRouteImport } from './routes/_app/c/$chainId/agents.$agentId'
+import { Route as AppCChainIdAgentsNewRouteImport } from './routes/_app/c/$chainId/agents.new'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -147,6 +150,22 @@ const AppCChainIdTeamRoute = AppCChainIdTeamRouteImport.update({
   path: '/team',
   getParentRoute: () => AppCChainIdRoute,
 } as any)
+const AppCChainIdAgentsIndexRoute = AppCChainIdAgentsIndexRouteImport.update({
+  id: '/agents/',
+  path: '/agents/',
+  getParentRoute: () => AppCChainIdRoute,
+} as any)
+const AppCChainIdAgentsAgentIdRoute =
+  AppCChainIdAgentsAgentIdRouteImport.update({
+    id: '/agents/$agentId',
+    path: '/agents/$agentId',
+    getParentRoute: () => AppCChainIdRoute,
+  } as any)
+const AppCChainIdAgentsNewRoute = AppCChainIdAgentsNewRouteImport.update({
+  id: '/agents/new',
+  path: '/agents/new',
+  getParentRoute: () => AppCChainIdRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -171,6 +190,9 @@ export interface FileRoutesByFullPath {
   '/c/$chainId/settings': typeof AppCChainIdSettingsRoute
   '/c/$chainId/team': typeof AppCChainIdTeamRoute
   '/c/$chainId/': typeof AppCChainIdIndexRoute
+  '/c/$chainId/agents/$agentId': typeof AppCChainIdAgentsAgentIdRoute
+  '/c/$chainId/agents/new': typeof AppCChainIdAgentsNewRoute
+  '/c/$chainId/agents/': typeof AppCChainIdAgentsIndexRoute
 }
 export interface FileRoutesByTo {
   '/forgot': typeof ForgotRoute
@@ -193,6 +215,9 @@ export interface FileRoutesByTo {
   '/c/$chainId/settings': typeof AppCChainIdSettingsRoute
   '/c/$chainId/team': typeof AppCChainIdTeamRoute
   '/c/$chainId': typeof AppCChainIdIndexRoute
+  '/c/$chainId/agents/$agentId': typeof AppCChainIdAgentsAgentIdRoute
+  '/c/$chainId/agents/new': typeof AppCChainIdAgentsNewRoute
+  '/c/$chainId/agents': typeof AppCChainIdAgentsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -219,6 +244,9 @@ export interface FileRoutesById {
   '/_app/c/$chainId/settings': typeof AppCChainIdSettingsRoute
   '/_app/c/$chainId/team': typeof AppCChainIdTeamRoute
   '/_app/c/$chainId/': typeof AppCChainIdIndexRoute
+  '/_app/c/$chainId/agents/$agentId': typeof AppCChainIdAgentsAgentIdRoute
+  '/_app/c/$chainId/agents/new': typeof AppCChainIdAgentsNewRoute
+  '/_app/c/$chainId/agents/': typeof AppCChainIdAgentsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -245,6 +273,9 @@ export interface FileRouteTypes {
     | '/c/$chainId/settings'
     | '/c/$chainId/team'
     | '/c/$chainId/'
+    | '/c/$chainId/agents/$agentId'
+    | '/c/$chainId/agents/new'
+    | '/c/$chainId/agents/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/forgot'
@@ -267,6 +298,9 @@ export interface FileRouteTypes {
     | '/c/$chainId/settings'
     | '/c/$chainId/team'
     | '/c/$chainId'
+    | '/c/$chainId/agents/$agentId'
+    | '/c/$chainId/agents/new'
+    | '/c/$chainId/agents'
   id:
     | '__root__'
     | '/_app'
@@ -292,6 +326,9 @@ export interface FileRouteTypes {
     | '/_app/c/$chainId/settings'
     | '/_app/c/$chainId/team'
     | '/_app/c/$chainId/'
+    | '/_app/c/$chainId/agents/$agentId'
+    | '/_app/c/$chainId/agents/new'
+    | '/_app/c/$chainId/agents/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -467,6 +504,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCChainIdTeamRouteImport
       parentRoute: typeof AppCChainIdRoute
     }
+    '/_app/c/$chainId/agents/': {
+      id: '/_app/c/$chainId/agents/'
+      path: '/agents'
+      fullPath: '/c/$chainId/agents/'
+      preLoaderRoute: typeof AppCChainIdAgentsIndexRouteImport
+      parentRoute: typeof AppCChainIdRoute
+    }
+    '/_app/c/$chainId/agents/$agentId': {
+      id: '/_app/c/$chainId/agents/$agentId'
+      path: '/agents/$agentId'
+      fullPath: '/c/$chainId/agents/$agentId'
+      preLoaderRoute: typeof AppCChainIdAgentsAgentIdRouteImport
+      parentRoute: typeof AppCChainIdRoute
+    }
+    '/_app/c/$chainId/agents/new': {
+      id: '/_app/c/$chainId/agents/new'
+      path: '/agents/new'
+      fullPath: '/c/$chainId/agents/new'
+      preLoaderRoute: typeof AppCChainIdAgentsNewRouteImport
+      parentRoute: typeof AppCChainIdRoute
+    }
   }
 }
 
@@ -497,6 +555,9 @@ interface AppCChainIdRouteChildren {
   AppCChainIdSettingsRoute: typeof AppCChainIdSettingsRoute
   AppCChainIdTeamRoute: typeof AppCChainIdTeamRoute
   AppCChainIdIndexRoute: typeof AppCChainIdIndexRoute
+  AppCChainIdAgentsAgentIdRoute: typeof AppCChainIdAgentsAgentIdRoute
+  AppCChainIdAgentsNewRoute: typeof AppCChainIdAgentsNewRoute
+  AppCChainIdAgentsIndexRoute: typeof AppCChainIdAgentsIndexRoute
 }
 
 const AppCChainIdRouteChildren: AppCChainIdRouteChildren = {
@@ -506,6 +567,9 @@ const AppCChainIdRouteChildren: AppCChainIdRouteChildren = {
   AppCChainIdSettingsRoute: AppCChainIdSettingsRoute,
   AppCChainIdTeamRoute: AppCChainIdTeamRoute,
   AppCChainIdIndexRoute: AppCChainIdIndexRoute,
+  AppCChainIdAgentsAgentIdRoute: AppCChainIdAgentsAgentIdRoute,
+  AppCChainIdAgentsNewRoute: AppCChainIdAgentsNewRoute,
+  AppCChainIdAgentsIndexRoute: AppCChainIdAgentsIndexRoute,
 }
 
 const AppCChainIdRouteWithChildren = AppCChainIdRoute._addFileChildren(

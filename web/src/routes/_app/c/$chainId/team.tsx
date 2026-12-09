@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { Copy, Plus } from "lucide-react";
 import { api, ensureOk, errorMessage, unwrap } from "@/api/client";
 import {
@@ -144,7 +144,14 @@ function Members({ chainId }: { chainId: string }) {
                   </>
                 )}
               </div>
-              {owner && !m.is_owner && (
+              {m.kind === "agent" && (
+                <Button asChild variant="outline" size="sm">
+                  <Link to="/c/$chainId/agents/$agentId" params={{ chainId, agentId: m.id }}>
+                    Mở trang agent
+                  </Link>
+                </Button>
+              )}
+              {owner && !m.is_owner && m.kind !== "agent" && (
                 <div className="flex gap-2">
                   <Button variant="outline" size="sm" onClick={() => setEditing(m)}>
                     Sửa quyền

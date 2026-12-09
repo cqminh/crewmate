@@ -9,6 +9,7 @@
 pub mod chunk;
 mod handlers;
 mod search;
+pub mod tool;
 
 use std::sync::Arc;
 
@@ -16,7 +17,7 @@ use axum::{
     extract::FromRef,
     routing::{get, patch},
 };
-use crewmate_apps::{App, AppManifest, BoxFuture, Category, InstallCtx, Menu};
+use crewmate_apps::{AgentTool, App, AppManifest, BoxFuture, Category, InstallCtx, Menu};
 use crewmate_identity::{Access, ApiRouter};
 use crewmate_kernel::{ApiResult, define_id};
 use sqlx::{PgConnection, PgPool, migrate::Migrator};
@@ -83,6 +84,10 @@ impl App for KnowledgeApp {
             .await?;
             Ok(())
         })
+    }
+
+    fn tools(&self) -> Vec<Arc<dyn AgentTool>> {
+        vec![Arc::new(tool::SearchTool)]
     }
 }
 

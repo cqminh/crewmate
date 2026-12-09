@@ -23,7 +23,7 @@ pub struct Permission {
 }
 
 /// Quyền theo menu, đã kiểm: menu có thật, không phải menu chỉ chủ chuỗi, không trùng.
-pub(crate) type PermissionMap = BTreeMap<String, Level>;
+pub type PermissionMap = BTreeMap<String, Level>;
 
 /// Menu giao được cho thành viên: có trong danh mục, không phải menu chỉ chủ chuỗi.
 /// Menu của app đang tắt vẫn giao được (bật lại app thì có quyền ngay).
@@ -65,7 +65,7 @@ pub(crate) fn from_map(catalog: &Catalog, map: &PermissionMap) -> Vec<Permission
 }
 
 /// Phạm vi + quyền đã kiểm.
-pub(crate) struct Scope {
+pub struct Scope {
     pub all_branches: bool,
     /// Rỗng khi `all_branches`.
     pub branch_ids: Vec<BranchId>,
@@ -167,7 +167,7 @@ impl Scope {
 }
 
 /// Xoá hết chi nhánh + quyền của thành viên.
-pub(crate) async fn clear(
+pub async fn clear(
     conn: &mut PgConnection,
     chain_id: ChainId,
     member_id: MemberId,

@@ -59,9 +59,14 @@ function ChainLayout() {
 /** Menu đã có màn hình riêng. Menu khác → trang "đang xây dựng". */
 const PAGES: Record<
   string,
-  "/c/$chainId/settings" | "/c/$chainId/team" | "/c/$chainId/apps" | "/c/$chainId/knowledge"
+  | "/c/$chainId/settings"
+  | "/c/$chainId/team"
+  | "/c/$chainId/apps"
+  | "/c/$chainId/knowledge"
+  | "/c/$chainId/agents"
 > = {
   settings: "/c/$chainId/settings",
+  agents: "/c/$chainId/agents",
   team: "/c/$chainId/team",
   apps: "/c/$chainId/apps",
   knowledge: "/c/$chainId/knowledge",
@@ -74,6 +79,7 @@ function NavLink(props: {
     | "/c/$chainId/team"
     | "/c/$chainId/apps"
     | "/c/$chainId/knowledge"
+    | "/c/$chainId/agents"
     | "/c/$chainId/$";
   params: { chainId: string; _splat?: string };
   exact?: boolean;

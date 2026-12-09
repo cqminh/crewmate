@@ -8,6 +8,7 @@ publish = false
 anyhow = "1.0.105"
 axum = "0.8.9"
 crewmate-admin.workspace = true
+crewmate-agents.workspace = true
 crewmate-ai.workspace = true
 crewmate-apps.workspace = true
 crewmate-audit.workspace = true

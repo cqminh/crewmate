@@ -1273,6 +1273,821 @@
         }
       }
     },
+    "/api/chains/{chain_id}/agent-templates": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Mẫu agent của mọi app (kèm app có đang bật không + công cụ + quyền cần).",
+        "operationId": "list_templates",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TemplateView"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/agents": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Agent của chuỗi (chưa xoá).",
+        "operationId": "list_agents",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AgentView"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Tạo agent từ mẫu (chỉ chủ chuỗi). Agent tạo xong ở trạng thái tạm dừng: chạy thử rồi mới bật.",
+        "operationId": "create_agent",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAgentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentView"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`app_disabled`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/agents/{agent_id}": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "operationId": "get_agent",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "agent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MemberId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentView"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Xoá agent (chỉ chủ chuỗi, cần xác nhận lại mật khẩu). Giữ nhật ký; nguồn việc được gỡ.",
+        "operationId": "delete_agent",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "agent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MemberId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "403": {
+            "description": "`owner_only` hoặc `reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Sửa nhân cách, tri thức, tự chủ, hạn mức, giờ hoạt động (chủ chuỗi / người phụ trách).\nNgười phụ trách: không vượt trần chủ chuỗi đặt (403 `over_cap`); đổi tri thức cần quyền xem Tri thức.",
+        "operationId": "update_agent",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "agent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MemberId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentSettingsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentView"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/agents/{agent_id}/access": {
+      "put": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Đổi phạm vi chi nhánh, quyền menu, người phụ trách, trần cho người phụ trách (chỉ chủ chuỗi).",
+        "operationId": "update_agent_access",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "agent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MemberId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentAccessInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentView"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/agents/{agent_id}/enable": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Bật agent (chủ chuỗi / người phụ trách). App của mẫu đang tắt → 409 `app_disabled`.",
+        "operationId": "enable_agent",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "agent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MemberId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentView"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/agents/{agent_id}/pause": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Tạm dừng agent (chủ chuỗi / người phụ trách).",
+        "operationId": "pause_agent",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "agent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MemberId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentView"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/agents/{agent_id}/runs": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Nhật ký lượt chạy của agent (cả Chạy thử), mới nhất trước.",
+        "operationId": "list_runs",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "agent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MemberId"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Lấy các lượt cũ hơn lượt này.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RunId"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Số lượt mỗi trang (mặc định 20, tối đa 50).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentRunPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/agents/{agent_id}/test": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "1 lượt Chạy thử: gõ như khách (kèm lịch sử thử từ web), xem từng bước. Dùng dữ liệu thật của chuỗi;\ncông cụ ghi chạy trong transaction bị huỷ cuối lượt. Có đếm lượng dùng AI (ghi riêng \"chạy thử\"),\nkhông tính vào hạn mức của agent.",
+        "operationId": "test_agent",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "agent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MemberId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestRunInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/chains/{chain_id}/apps": {
       "get": {
         "tags": [
@@ -4151,6 +4966,337 @@
           }
         }
       },
+      "AgentAccessInput": {
+        "type": "object",
+        "description": "Phần chỉ chủ chuỗi sửa: phạm vi, quyền menu, người phụ trách, trần cho người phụ trách.",
+        "required": [
+          "all_branches",
+          "permissions",
+          "autonomy_cap"
+        ],
+        "properties": {
+          "all_branches": {
+            "type": "boolean"
+          },
+          "autonomy_cap": {
+            "$ref": "#/components/schemas/Autonomy",
+            "description": "Mức tự chủ cao nhất người phụ trách được chọn."
+          },
+          "branch_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BranchId"
+            }
+          },
+          "daily_limit_cap": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Hạn mức / ngày cao nhất người phụ trách được đặt; trống = không trần."
+          },
+          "monthly_limit_cap": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            }
+          },
+          "supervisor_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MemberId",
+                "description": "Trống = chủ chuỗi phụ trách."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AgentRunPage": {
+        "type": "object",
+        "required": [
+          "runs"
+        ],
+        "properties": {
+          "next_before": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RunId",
+                "description": "Gửi lại làm `before` để xem tiếp; trống = hết."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunView"
+            }
+          }
+        }
+      },
+      "AgentSettingsInput": {
+        "type": "object",
+        "description": "Phần người phụ trách sửa được (chủ chuỗi sửa tất cả).",
+        "required": [
+          "display_name",
+          "persona",
+          "autonomy"
+        ],
+        "properties": {
+          "autonomy": {
+            "$ref": "#/components/schemas/Autonomy"
+          },
+          "daily_limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Lượt trả lời tối đa / ngày; trống = không giới hạn."
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "knowledge_folder_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FolderId"
+            },
+            "description": "Thư mục tri thức agent được đọc."
+          },
+          "monthly_limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Lượt trả lời tối đa / tháng; trống = không giới hạn."
+          },
+          "persona": {
+            "$ref": "#/components/schemas/Persona"
+          },
+          "schedule": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DayHours"
+            },
+            "description": "Giờ hoạt động (7 ngày, giờ VN); trống = luôn hoạt động."
+          }
+        }
+      },
+      "AgentStatus": {
+        "type": "string",
+        "enum": [
+          "active",
+          "paused"
+        ]
+      },
+      "AgentToolView": {
+        "type": "object",
+        "description": "1 công cụ của mẫu và agent có dùng được không.",
+        "required": [
+          "key",
+          "label",
+          "available"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Vì sao không dùng được (app tắt / thiếu quyền)."
+          }
+        }
+      },
+      "AgentView": {
+        "type": "object",
+        "required": [
+          "id",
+          "display_name",
+          "status",
+          "template_key",
+          "template_name",
+          "app_enabled",
+          "persona",
+          "knowledge_folder_ids",
+          "autonomy",
+          "autonomy_cap",
+          "all_branches",
+          "branch_ids",
+          "permissions",
+          "tools",
+          "sources",
+          "can_manage",
+          "replies_today",
+          "replies_this_month",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "all_branches": {
+            "type": "boolean"
+          },
+          "app_enabled": {
+            "type": "boolean",
+            "description": "App của mẫu đang bật (tắt → không bật được agent)."
+          },
+          "autonomy": {
+            "$ref": "#/components/schemas/Autonomy"
+          },
+          "autonomy_cap": {
+            "$ref": "#/components/schemas/Autonomy"
+          },
+          "branch_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BranchId"
+            }
+          },
+          "can_manage": {
+            "type": "boolean",
+            "description": "Tôi quản lý được agent này (chủ chuỗi / người phụ trách có quyền `sửa`)."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "daily_limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "daily_limit_cap": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/MemberId"
+          },
+          "knowledge_folder_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FolderId"
+            }
+          },
+          "monthly_limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "monthly_limit_cap": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            }
+          },
+          "persona": {
+            "$ref": "#/components/schemas/Persona"
+          },
+          "replies_this_month": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "replies_today": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Lượt trả lời thật hôm nay / tháng này (giờ VN), để so hạn mức."
+          },
+          "schedule": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DayHours"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Nguồn việc đang phụ trách (chưa có kênh: rỗng, chỉ Chạy thử)."
+          },
+          "status": {
+            "$ref": "#/components/schemas/AgentStatus"
+          },
+          "supervisor_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MemberId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "supervisor_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "template_key": {
+            "type": "string"
+          },
+          "template_name": {
+            "type": "string"
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentToolView"
+            }
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "AiSettingsInput": {
         "type": "object",
         "description": "Sửa cấu hình AI chung. `api_key` bỏ trống = giữ key cũ; `clear_key` = xoá key đã lưu.",
@@ -4369,6 +5515,15 @@
             }
           }
         }
+      },
+      "Autonomy": {
+        "type": "string",
+        "description": "Mức tự chủ của agent. Thứ tự: `Off` < `Draft` < `Auto`.",
+        "enum": [
+          "off",
+          "draft",
+          "auto"
+        ]
       },
       "BranchId": {
         "type": "string",
@@ -4711,6 +5866,25 @@
           "verify",
           "reset"
         ]
+      },
+      "CreateAgentInput": {
+        "type": "object",
+        "required": [
+          "template_key",
+          "settings",
+          "access"
+        ],
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/AgentAccessInput"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/AgentSettingsInput"
+          },
+          "template_key": {
+            "type": "string"
+          }
+        }
       },
       "CreateChainInput": {
         "type": "object",
@@ -5120,6 +6294,26 @@
           }
         }
       },
+      "KnowledgeRef": {
+        "type": "object",
+        "description": "Đoạn tri thức được đưa vào prompt.",
+        "required": [
+          "doc_id",
+          "doc_title",
+          "heading"
+        ],
+        "properties": {
+          "doc_id": {
+            "$ref": "#/components/schemas/DocId"
+          },
+          "doc_title": {
+            "type": "string"
+          },
+          "heading": {
+            "type": "string"
+          }
+        }
+      },
       "Level": {
         "type": "string",
         "description": "Mức quyền trên 1 menu. Không có quyền = không thấy menu.",
@@ -5378,6 +6572,16 @@
           }
         }
       },
+      "Outcome": {
+        "type": "string",
+        "enum": [
+          "sent",
+          "draft",
+          "handoff",
+          "skipped",
+          "failed"
+        ]
+      },
       "PageInfo": {
         "type": "object",
         "description": "Phân trang chung.",
@@ -5414,6 +6618,31 @@
           },
           "menu": {
             "type": "string"
+          }
+        }
+      },
+      "Persona": {
+        "type": "object",
+        "description": "Nhân cách: cách agent nói chuyện. Câu mẫu chỉ để học cách viết, không phải dữ kiện.",
+        "properties": {
+          "customer_term": {
+            "type": "string",
+            "description": "Gọi khách (vd \"anh/chị\")."
+          },
+          "samples": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Vài tin nhắn mẫu để học cách viết (tối đa 10)."
+          },
+          "self_name": {
+            "type": "string",
+            "description": "Agent tự xưng (vd \"em\")."
+          },
+          "voice": {
+            "type": "string",
+            "description": "Giọng văn, mô tả ngắn (vd \"thân thiện, lễ phép, hay dùng 'dạ'\")."
           }
         }
       },
@@ -5538,6 +6767,181 @@
           }
         }
       },
+      "RunId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "1 lượt chạy agent."
+      },
+      "RunStep": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Tri thức tìm sẵn theo tin của khách.",
+            "required": [
+              "hits",
+              "type"
+            ],
+            "properties": {
+              "hits": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/KnowledgeRef"
+                }
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "knowledge"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "1 lượt gọi LLM.",
+            "required": [
+              "tokens_in",
+              "tokens_out",
+              "elapsed_ms",
+              "tool_calls",
+              "type"
+            ],
+            "properties": {
+              "elapsed_ms": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "tokens_in": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "tokens_out": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "tool_calls": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Công cụ LLM muốn gọi."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "llm"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "1 lần gọi công cụ.",
+            "required": [
+              "name",
+              "arguments",
+              "result",
+              "type"
+            ],
+            "properties": {
+              "arguments": {},
+              "name": {
+                "type": "string"
+              },
+              "result": {},
+              "type": {
+                "type": "string",
+                "enum": [
+                  "tool"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "1 bước trong lượt chạy (hiện ở Chạy thử + nhật ký agent)."
+      },
+      "RunView": {
+        "type": "object",
+        "required": [
+          "id",
+          "is_test",
+          "input",
+          "steps",
+          "tokens_in",
+          "tokens_out",
+          "elapsed_ms",
+          "outcome",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "$ref": "#/components/schemas/RunId"
+          },
+          "input": {
+            "$ref": "#/components/schemas/TestRunInput"
+          },
+          "is_test": {
+            "type": "boolean"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/Outcome"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Vì sao chuyển người / bỏ qua / lỗi."
+          },
+          "reply": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Câu trả lời (đã bỏ markdown). Trống khi chuyển người / bỏ qua / lỗi."
+          },
+          "run_by_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunStep"
+            }
+          },
+          "tokens_in": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tokens_out": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "SearchHit": {
         "type": "object",
         "description": "1 đoạn tìm được.",
@@ -5644,11 +7048,156 @@
           }
         }
       },
+      "SourceKind": {
+        "type": "string",
+        "description": "Loại nguồn việc agent nhận được.",
+        "enum": [
+          "customer_message",
+          "comment",
+          "review",
+          "schedule",
+          "test"
+        ]
+      },
       "SystemRole": {
         "type": "string",
         "enum": [
           "user",
           "admin"
+        ]
+      },
+      "TemplateView": {
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "description",
+          "app_id",
+          "app_name",
+          "app_enabled",
+          "sources",
+          "default_autonomy",
+          "tools"
+        ],
+        "properties": {
+          "app_enabled": {
+            "type": "boolean",
+            "description": "App của mẫu đang bật (chỉ tạo agent từ mẫu của app đang bật)."
+          },
+          "app_id": {
+            "type": "string"
+          },
+          "app_name": {
+            "type": "string"
+          },
+          "default_autonomy": {
+            "$ref": "#/components/schemas/Autonomy"
+          },
+          "description": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceKind"
+            }
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToolView"
+            }
+          }
+        }
+      },
+      "TestRunInput": {
+        "type": "object",
+        "description": "Đầu vào 1 lượt: hội thoại trước đó + tin mới của khách.",
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Turn"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ToolView": {
+        "type": "object",
+        "description": "Công cụ trong 1 mẫu agent.",
+        "required": [
+          "key",
+          "label",
+          "app_id",
+          "level",
+          "writes"
+        ],
+        "properties": {
+          "app_id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level",
+            "description": "Mức quyền cần trên menu."
+          },
+          "menu": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Menu agent cần quyền (trống = luôn dùng được)."
+          },
+          "menu_label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "writes": {
+            "type": "boolean",
+            "description": "Có ghi dữ liệu / gửi ra ngoài."
+          }
+        }
+      },
+      "Turn": {
+        "type": "object",
+        "description": "1 tin trong hội thoại trước đó.",
+        "required": [
+          "role",
+          "content"
+        ],
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/TurnRole"
+          }
+        }
+      },
+      "TurnRole": {
+        "type": "string",
+        "enum": [
+          "customer",
+          "agent"
         ]
       },
       "UpdateChainInput": {
@@ -5699,6 +7248,7 @@
         "type": "object",
         "description": "Lượng dùng của 1 agent / chi nhánh trong tháng.",
         "required": [
+          "is_test",
           "totals"
         ],
         "properties": {
@@ -5734,6 +7284,10 @@
               "string",
               "null"
             ]
+          },
+          "is_test": {
+            "type": "boolean",
+            "description": "Lượt Chạy thử (không tính vào hạn mức của agent)."
           },
           "totals": {
             "$ref": "#/components/schemas/UsageTotals"
@@ -5865,6 +7419,10 @@
     {
       "name": "ai",
       "description": "AI chung, lượng dùng AI"
+    },
+    {
+      "name": "agents",
+      "description": "Agent: mẫu, tạo, quản lý, chạy thử, nhật ký"
     },
     {
       "name": "admin",

@@ -366,6 +366,8 @@ pub struct UsageBreakdown {
     pub agent_name: Option<String>,
     pub branch_id: Option<BranchId>,
     pub branch_name: Option<String>,
+    /// Lượt Chạy thử (không tính vào hạn mức của agent).
+    pub is_test: bool,
     pub totals: UsageTotals,
 }
 
@@ -393,6 +395,7 @@ struct BreakdownRow {
     agent_name: Option<String>,
     branch_id: Option<BranchId>,
     branch_name: Option<String>,
+    is_test: bool,
     #[sqlx(flatten)]
     totals: UsageTotals,
 }
@@ -433,12 +436,12 @@ pub async fn chain_usage(
         .await?;
     let rows: Vec<BreakdownRow> = sqlx::query_as(
         "SELECT u.agent_member_id, m.display_name AS agent_name, u.branch_id, b.name AS branch_name,
-             u.replies, u.calls, u.tokens_in, u.tokens_out
+             u.is_test, u.replies, u.calls, u.tokens_in, u.tokens_out
          FROM ai_usage u
          LEFT JOIN members m ON m.chain_id = u.chain_id AND m.id = u.agent_member_id
          LEFT JOIN branches b ON b.chain_id = u.chain_id AND b.id = u.branch_id
          WHERE u.chain_id = $1 AND u.month = $2
-         ORDER BY u.calls DESC, agent_name NULLS FIRST, branch_name NULLS FIRST",
+         ORDER BY u.calls DESC, agent_name NULLS FIRST, branch_name NULLS FIRST, u.is_test",
     )
     .bind(ctx.chain_id)
     .bind(month)
@@ -478,6 +481,7 @@ pub async fn chain_usage(
                 agent_name: r.agent_name,
                 branch_id: r.branch_id,
                 branch_name: r.branch_name,
+                is_test: r.is_test,
                 totals: r.totals,
             })
             .collect(),

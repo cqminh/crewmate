@@ -370,7 +370,10 @@ function AiUsage({ chainId }: { chainId: string }) {
                 <tbody>
                   {data.rows.map((r, i) => (
                     <tr key={i} className="border-t">
-                      <td className="py-1.5">{r.agent_name ?? "Chạy thử / khác"}</td>
+                      <td className="py-1.5">
+                        {r.agent_name ?? "Khác"}
+                        {r.is_test && <span className="text-muted-foreground"> (chạy thử)</span>}
+                      </td>
                       <td className="py-1.5">{r.branch_name ?? "—"}</td>
                       <td className="py-1.5 text-right">{formatNumber(r.totals.replies)}</td>
                       <td className="py-1.5 text-right">{formatNumber(r.totals.calls)}</td>

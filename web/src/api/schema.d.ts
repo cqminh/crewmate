@@ -421,6 +421,151 @@ export interface paths {
         patch: operations["update_chain"];
         trace?: never;
     };
+    "/api/chains/{chain_id}/agent-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mẫu agent của mọi app (kèm app có đang bật không + công cụ + quyền cần). */
+        get: operations["list_templates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Agent của chuỗi (chưa xoá). */
+        get: operations["list_agents"];
+        put?: never;
+        /** Tạo agent từ mẫu (chỉ chủ chuỗi). Agent tạo xong ở trạng thái tạm dừng: chạy thử rồi mới bật. */
+        post: operations["create_agent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/agents/{agent_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_agent"];
+        put?: never;
+        post?: never;
+        /** Xoá agent (chỉ chủ chuỗi, cần xác nhận lại mật khẩu). Giữ nhật ký; nguồn việc được gỡ. */
+        delete: operations["delete_agent"];
+        options?: never;
+        head?: never;
+        /**
+         * Sửa nhân cách, tri thức, tự chủ, hạn mức, giờ hoạt động (chủ chuỗi / người phụ trách).
+         *     Người phụ trách: không vượt trần chủ chuỗi đặt (403 `over_cap`); đổi tri thức cần quyền xem Tri thức.
+         */
+        patch: operations["update_agent"];
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/agents/{agent_id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Đổi phạm vi chi nhánh, quyền menu, người phụ trách, trần cho người phụ trách (chỉ chủ chuỗi). */
+        put: operations["update_agent_access"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/agents/{agent_id}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bật agent (chủ chuỗi / người phụ trách). App của mẫu đang tắt → 409 `app_disabled`. */
+        post: operations["enable_agent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/agents/{agent_id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tạm dừng agent (chủ chuỗi / người phụ trách). */
+        post: operations["pause_agent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/agents/{agent_id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nhật ký lượt chạy của agent (cả Chạy thử), mới nhất trước. */
+        get: operations["list_runs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/agents/{agent_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 1 lượt Chạy thử: gõ như khách (kèm lịch sử thử từ web), xem từng bước. Dùng dữ liệu thật của chuỗi;
+         *     công cụ ghi chạy trong transaction bị huỷ cuối lượt. Có đếm lượng dùng AI (ghi riêng "chạy thử"),
+         *     không tính vào hạn mức của agent.
+         */
+        post: operations["test_agent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chains/{chain_id}/apps": {
         parameters: {
             query?: never;
@@ -1017,6 +1162,99 @@ export interface components {
             /** @description `admin` | `user`. */
             system_role: string;
         };
+        /** @description Phần chỉ chủ chuỗi sửa: phạm vi, quyền menu, người phụ trách, trần cho người phụ trách. */
+        AgentAccessInput: {
+            all_branches: boolean;
+            /** @description Mức tự chủ cao nhất người phụ trách được chọn. */
+            autonomy_cap: components["schemas"]["Autonomy"];
+            branch_ids?: components["schemas"]["BranchId"][];
+            /**
+             * Format: int32
+             * @description Hạn mức / ngày cao nhất người phụ trách được đặt; trống = không trần.
+             */
+            daily_limit_cap?: number | null;
+            /** Format: int32 */
+            monthly_limit_cap?: number | null;
+            permissions: components["schemas"]["Permission"][];
+            supervisor_id?: components["schemas"]["MemberId"] | null;
+        };
+        AgentRunPage: {
+            next_before?: components["schemas"]["RunId"] | null;
+            runs: components["schemas"]["RunView"][];
+        };
+        /** @description Phần người phụ trách sửa được (chủ chuỗi sửa tất cả). */
+        AgentSettingsInput: {
+            autonomy: components["schemas"]["Autonomy"];
+            /**
+             * Format: int32
+             * @description Lượt trả lời tối đa / ngày; trống = không giới hạn.
+             */
+            daily_limit?: number | null;
+            display_name: string;
+            /** @description Thư mục tri thức agent được đọc. */
+            knowledge_folder_ids?: components["schemas"]["FolderId"][];
+            /**
+             * Format: int32
+             * @description Lượt trả lời tối đa / tháng; trống = không giới hạn.
+             */
+            monthly_limit?: number | null;
+            persona: components["schemas"]["Persona"];
+            /** @description Giờ hoạt động (7 ngày, giờ VN); trống = luôn hoạt động. */
+            schedule?: components["schemas"]["DayHours"][] | null;
+        };
+        /** @enum {string} */
+        AgentStatus: "active" | "paused";
+        /** @description 1 công cụ của mẫu và agent có dùng được không. */
+        AgentToolView: {
+            available: boolean;
+            key: string;
+            label: string;
+            /** @description Vì sao không dùng được (app tắt / thiếu quyền). */
+            reason?: string | null;
+        };
+        AgentView: {
+            all_branches: boolean;
+            /** @description App của mẫu đang bật (tắt → không bật được agent). */
+            app_enabled: boolean;
+            autonomy: components["schemas"]["Autonomy"];
+            autonomy_cap: components["schemas"]["Autonomy"];
+            branch_ids: components["schemas"]["BranchId"][];
+            /** @description Tôi quản lý được agent này (chủ chuỗi / người phụ trách có quyền `sửa`). */
+            can_manage: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int32 */
+            daily_limit?: number | null;
+            /** Format: int32 */
+            daily_limit_cap?: number | null;
+            display_name: string;
+            id: components["schemas"]["MemberId"];
+            knowledge_folder_ids: components["schemas"]["FolderId"][];
+            /** Format: int32 */
+            monthly_limit?: number | null;
+            /** Format: int32 */
+            monthly_limit_cap?: number | null;
+            permissions: components["schemas"]["Permission"][];
+            persona: components["schemas"]["Persona"];
+            /** Format: int64 */
+            replies_this_month: number;
+            /**
+             * Format: int64
+             * @description Lượt trả lời thật hôm nay / tháng này (giờ VN), để so hạn mức.
+             */
+            replies_today: number;
+            schedule?: components["schemas"]["DayHours"][] | null;
+            /** @description Nguồn việc đang phụ trách (chưa có kênh: rỗng, chỉ Chạy thử). */
+            sources: string[];
+            status: components["schemas"]["AgentStatus"];
+            supervisor_id?: components["schemas"]["MemberId"] | null;
+            supervisor_name?: string | null;
+            template_key: string;
+            template_name: string;
+            tools: components["schemas"]["AgentToolView"][];
+            /** Format: date-time */
+            updated_at: string;
+        };
         /** @description Sửa cấu hình AI chung. `api_key` bỏ trống = giữ key cũ; `clear_key` = xoá key đã lưu. */
         AiSettingsInput: {
             api_key?: components["schemas"]["SecretString"] | null;
@@ -1083,6 +1321,11 @@ export interface components {
         AppsChanged: {
             enabled: string[];
         };
+        /**
+         * @description Mức tự chủ của agent. Thứ tự: `Off` < `Draft` < `Auto`.
+         * @enum {string}
+         */
+        Autonomy: "off" | "draft" | "auto";
         /**
          * Format: uuid
          * @description Chi nhánh thuộc 1 chuỗi.
@@ -1193,6 +1436,11 @@ export interface components {
         };
         /** @enum {string} */
         CodePurpose: "verify" | "reset";
+        CreateAgentInput: {
+            access: components["schemas"]["AgentAccessInput"];
+            settings: components["schemas"]["AgentSettingsInput"];
+            template_key: string;
+        };
         CreateChainInput: {
             /** @description App (ngoài app lõi) muốn cài; app phụ thuộc tự cài kèm. Bỏ trống = app của ngách. */
             app_ids?: string[] | null;
@@ -1335,6 +1583,12 @@ export interface components {
             permissions: components["schemas"]["Permission"][];
             status: components["schemas"]["InvitationStatus"];
         };
+        /** @description Đoạn tri thức được đưa vào prompt. */
+        KnowledgeRef: {
+            doc_id: components["schemas"]["DocId"];
+            doc_title: string;
+            heading: string;
+        };
         /**
          * @description Mức quyền trên 1 menu. Không có quyền = không thấy menu.
          * @enum {string}
@@ -1418,6 +1672,8 @@ export interface components {
             /** @description 1 câu cho thẻ chọn ngách. */
             summary: string;
         };
+        /** @enum {string} */
+        Outcome: "sent" | "draft" | "handoff" | "skipped" | "failed";
         /** @description Phân trang chung. */
         PageInfo: {
             /** Format: int64 */
@@ -1431,6 +1687,17 @@ export interface components {
         Permission: {
             level: components["schemas"]["Level"];
             menu: string;
+        };
+        /** @description Nhân cách: cách agent nói chuyện. Câu mẫu chỉ để học cách viết, không phải dữ kiện. */
+        Persona: {
+            /** @description Gọi khách (vd "anh/chị"). */
+            customer_term?: string;
+            /** @description Vài tin nhắn mẫu để học cách viết (tối đa 10). */
+            samples?: string[];
+            /** @description Agent tự xưng (vd "em"). */
+            self_name?: string;
+            /** @description Giọng văn, mô tả ngắn (vd "thân thiện, lễ phép, hay dùng 'dạ'"). */
+            voice?: string;
         };
         /** @enum {string} */
         Provider: "ollama";
@@ -1464,6 +1731,56 @@ export interface components {
             id: string;
             name: string;
             permissions: components["schemas"]["Permission"][];
+        };
+        /**
+         * Format: uuid
+         * @description 1 lượt chạy agent.
+         */
+        RunId: string;
+        /** @description 1 bước trong lượt chạy (hiện ở Chạy thử + nhật ký agent). */
+        RunStep: {
+            hits: components["schemas"]["KnowledgeRef"][];
+            /** @enum {string} */
+            type: "knowledge";
+        } | {
+            /** Format: int64 */
+            elapsed_ms: number;
+            /** Format: int64 */
+            tokens_in: number;
+            /** Format: int64 */
+            tokens_out: number;
+            /** @description Công cụ LLM muốn gọi. */
+            tool_calls: string[];
+            /** @enum {string} */
+            type: "llm";
+        } | {
+            arguments: unknown;
+            name: string;
+            result: unknown;
+            /** @enum {string} */
+            type: "tool";
+        };
+        RunView: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int64 */
+            elapsed_ms: number;
+            id: components["schemas"]["RunId"];
+            input: components["schemas"]["TestRunInput"];
+            is_test: boolean;
+            model?: string | null;
+            outcome: components["schemas"]["Outcome"];
+            /** @description Vì sao chuyển người / bỏ qua / lỗi. */
+            reason?: string | null;
+            /** @description Câu trả lời (đã bỏ markdown). Trống khi chuyển người / bỏ qua / lỗi. */
+            reply?: string | null;
+            run_by_name?: string | null;
+            source_key?: string | null;
+            steps: components["schemas"]["RunStep"][];
+            /** Format: int64 */
+            tokens_in: number;
+            /** Format: int64 */
+            tokens_out: number;
         };
         /** @description 1 đoạn tìm được. */
         SearchHit: {
@@ -1508,8 +1825,50 @@ export interface components {
             last_seen_at: string;
             user_agent?: string | null;
         };
+        /**
+         * @description Loại nguồn việc agent nhận được.
+         * @enum {string}
+         */
+        SourceKind: "customer_message" | "comment" | "review" | "schedule" | "test";
         /** @enum {string} */
         SystemRole: "user" | "admin";
+        TemplateView: {
+            /** @description App của mẫu đang bật (chỉ tạo agent từ mẫu của app đang bật). */
+            app_enabled: boolean;
+            app_id: string;
+            app_name: string;
+            default_autonomy: components["schemas"]["Autonomy"];
+            description: string;
+            key: string;
+            name: string;
+            sources: components["schemas"]["SourceKind"][];
+            tools: components["schemas"]["ToolView"][];
+        };
+        /** @description Đầu vào 1 lượt: hội thoại trước đó + tin mới của khách. */
+        TestRunInput: {
+            history?: components["schemas"]["Turn"][];
+            message: string;
+        };
+        /** @description Công cụ trong 1 mẫu agent. */
+        ToolView: {
+            app_id: string;
+            key: string;
+            label: string;
+            /** @description Mức quyền cần trên menu. */
+            level: components["schemas"]["Level"];
+            /** @description Menu agent cần quyền (trống = luôn dùng được). */
+            menu?: string | null;
+            menu_label?: string | null;
+            /** @description Có ghi dữ liệu / gửi ra ngoài. */
+            writes: boolean;
+        };
+        /** @description 1 tin trong hội thoại trước đó. */
+        Turn: {
+            content: string;
+            role: components["schemas"]["TurnRole"];
+        };
+        /** @enum {string} */
+        TurnRole: "customer" | "agent";
         UpdateChainInput: {
             name: string;
             /** @description Bỏ trống = xoá số điện thoại. */
@@ -1528,6 +1887,8 @@ export interface components {
             agent_name?: string | null;
             branch_id?: components["schemas"]["BranchId"] | null;
             branch_name?: string | null;
+            /** @description Lượt Chạy thử (không tính vào hạn mức của agent). */
+            is_test: boolean;
             totals: components["schemas"]["UsageTotals"];
         };
         UsageTotals: {
@@ -2618,6 +2979,594 @@ export interface operations {
                 };
             };
             423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_templates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateView"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_agents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentView"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_agent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAgentInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentView"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `app_disabled` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_agent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                agent_id: components["schemas"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentView"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_agent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                agent_id: components["schemas"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `owner_only` hoặc `reauth_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_agent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                agent_id: components["schemas"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentSettingsInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentView"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_agent_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                agent_id: components["schemas"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentAccessInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentView"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    enable_agent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                agent_id: components["schemas"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentView"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    pause_agent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                agent_id: components["schemas"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentView"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_runs: {
+        parameters: {
+            query?: {
+                /** @description Lấy các lượt cũ hơn lượt này. */
+                before?: components["schemas"]["RunId"];
+                /** @description Số lượt mỗi trang (mặc định 20, tối đa 50). */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                agent_id: components["schemas"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentRunPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    test_agent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                agent_id: components["schemas"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestRunInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunView"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

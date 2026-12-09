@@ -166,6 +166,7 @@ async fn acquire_follows_switch_key_and_limit(pool: PgPool) {
         chain_id: chain,
         branch_id: None,
         agent: None,
+        is_test: false,
     };
 
     // Chưa có key (Ollama Cloud) → không cấp, không gọi LLM.
@@ -302,6 +303,7 @@ async fn chain_usage_is_owner_only_and_isolated(pool: PgPool) {
         chain_id: chain_a.parse().unwrap(),
         branch_id: Some(branch.parse().unwrap()),
         agent: None,
+        is_test: false,
     };
     let llm = st.ai.acquire(scope).await.unwrap().unwrap();
     fake.push(reply("1", 10, 2));

@@ -31,19 +31,21 @@ use crewmate_kernel::mail::Mailer;
 use sqlx::{PgPool, migrate::Migrator};
 use utoipa::OpenApi;
 
-pub use access::Permission;
+pub use access::{Permission, Scope, clear as clear_access};
 pub use branches::{BranchInput, BranchStatus, BranchView};
 pub use chain_audit::{ChainAuditEntry, ChainAuditPage};
 pub use chains::{
     ChainDetail, ChainStatus, ChainSummary, CreateChainInput, MenuView, MyMembership,
     UpdateChainInput,
 };
-pub use ctx::{ChainCtx, Level, chain_locked, resolve_chain};
+pub use crewmate_apps::Level;
+pub use ctx::{ChainCtx, Grants, chain_locked, member_grants, resolve_chain};
 pub use installs::{AppStatus, AppsChanged, ChainAppView};
 pub use invitations::{
     AcceptedInvitation, CreateInvitationInput, InvitationPreview, InvitationStatus, InvitationView,
     SentInvitation,
 };
+pub use members::snapshot as access_snapshot;
 pub use members::{MemberKind, MemberStatus, MemberView, UpdateMemberInput};
 pub use roles::{RoleInput, RoleView};
 pub use validate::DayHours;

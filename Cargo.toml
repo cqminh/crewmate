@@ -16,6 +16,7 @@ crewmate-commerce = { path = "crates/commerce" }
 crewmate-knowledge = { path = "crates/knowledge" }
 crewmate-ai = { path = "crates/ai" }
 crewmate-admin = { path = "crates/admin" }
+crewmate-agents = { path = "crates/agents" }
 
 [profile.dev]
 # Biên dịch nhanh hơn trên Windows: bỏ thông tin debug của thư viện ngoài.

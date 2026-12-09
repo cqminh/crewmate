@@ -277,6 +277,11 @@ pub async fn disable_app(
         .expect("đã kiểm")
         .on_disable(&mut tx, &install)
         .await?;
+    for other in catalog.apps() {
+        other
+            .on_app_disabled(&mut tx, &install, catalog, app.id)
+            .await?;
+    }
     audit::record(
         &mut *tx,
         Event::new(Actor::Member(ctx.member_id.0), "app.disable")

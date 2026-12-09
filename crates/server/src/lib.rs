@@ -10,6 +10,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
+use crewmate_agents::Agents;
 use crewmate_ai::Ai;
 use crewmate_apps::Catalog;
 use crewmate_identity::{Access, ApiRouter, Identity, RouteInfo, resolve_principal};
@@ -40,17 +41,25 @@ pub struct AppState {
     pub org: Org,
     pub knowledge: Knowledge,
     pub ai: Ai,
+    pub agents: Agents,
 }
 
 /// Mọi app + ngách của hệ thống. Thêm app = 1 dòng ở đây. Danh mục sai (thiếu app phụ thuộc,
 /// phụ thuộc vòng, trùng menu…) → panic lúc khởi động.
 pub fn catalog() -> Catalog {
+    catalog_with(Vec::new())
+}
+
+/// Danh mục thật + `extra` (test thêm app giả).
+pub fn catalog_with(extra: Vec<Arc<dyn crewmate_apps::App>>) -> Catalog {
     // Thứ tự = thứ tự menu trên thanh bên (app nghiệp vụ luôn được xếp trước app lõi).
     let apps = [
         crewmate_org::core_apps::apps(),
+        crewmate_agents::apps(),
         crewmate_knowledge::apps(),
         crewmate_org::core_apps::trailing_apps(),
         crewmate_commerce::apps(),
+        extra,
     ]
     .concat();
     let niches = [
@@ -63,13 +72,20 @@ pub fn catalog() -> Catalog {
 
 impl AppState {
     pub fn new(db: PgPool, config: Config, identity: Identity) -> Self {
+        Self::with_catalog(db, config, identity, catalog())
+    }
+
+    /// Như [`new`](Self::new) với danh mục app khác (test thêm app giả).
+    pub fn with_catalog(db: PgPool, config: Config, identity: Identity, catalog: Catalog) -> Self {
+        let catalog = Arc::new(catalog);
         Self {
             org: Org::new(
                 db.clone(),
                 identity.mailer().clone(),
                 identity.app_url().map(str::to_owned),
-                Arc::new(catalog()),
+                catalog.clone(),
             ),
+            agents: Agents::new(db.clone(), catalog),
             knowledge: Knowledge::new(db.clone()),
             ai: Ai::new(db.clone(), &config),
             db,
@@ -97,6 +113,12 @@ impl FromRef<AppState> for Ai {
     }
 }
 
+impl FromRef<AppState> for Agents {
+    fn from_ref(state: &AppState) -> Self {
+        state.agents.clone()
+    }
+}
+
 impl FromRef<AppState> for Org {
     fn from_ref(state: &AppState) -> Self {
         state.org.clone()
@@ -104,7 +126,7 @@ impl FromRef<AppState> for Org {
 }
 
 /// Migration của mọi crate, theo thứ tự phụ thuộc.
-pub fn migrators() -> [&'static Migrator; 6] {
+pub fn migrators() -> [&'static Migrator; 7] {
     [
         &db::MIGRATOR,
         &crewmate_audit::MIGRATOR,
@@ -112,6 +134,7 @@ pub fn migrators() -> [&'static Migrator; 6] {
         &crewmate_org::MIGRATOR,
         &crewmate_knowledge::MIGRATOR,
         &crewmate_ai::MIGRATOR,
+        &crewmate_agents::MIGRATOR,
     ]
 }
 
@@ -133,6 +156,7 @@ pub fn openapi() -> utoipa::openapi::OpenApi {
         .merge_from(crewmate_org::ApiDoc::openapi())
         .merge_from(crewmate_knowledge::ApiDoc::openapi())
         .merge_from(crewmate_ai::ApiDoc::openapi())
+        .merge_from(crewmate_agents::ApiDoc::openapi())
         .merge_from(crewmate_admin::ApiDoc::openapi())
 }
 
@@ -155,6 +179,7 @@ fn api_routes() -> ApiRouter<AppState> {
         .merge(crewmate_org::routes())
         .merge(crewmate_knowledge::routes())
         .merge(crewmate_ai::routes())
+        .merge(crewmate_agents::routes())
         .merge(crewmate_admin::routes())
 }
 

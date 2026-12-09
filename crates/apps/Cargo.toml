@@ -7,5 +7,7 @@ publish = false
 [dependencies]
 crewmate-kernel.workspace = true
 serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres"] }
-utoipa = "6.0.0"
+utoipa = { version = "6.0.0", features = ["uuid"] }
+uuid = { version = "1.29.3", features = ["v7", "serde"] }

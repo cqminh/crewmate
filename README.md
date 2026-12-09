@@ -43,6 +43,7 @@ crates/
   commerce/  app bán hàng (Sản phẩm, Đơn hàng) — hiện mới có manifest
   knowledge/ tri thức: thư mục, tài liệu, tìm kiếm không dấu
   ai/        AI chung (provider / model / key mã hoá / prompt nền / hạn mức), LlmClient, AiProvider::acquire, đếm lượng dùng
+  agents/    agent: mẫu, tạo / quản lý theo quyền, vòng chạy LLM + công cụ, Chạy thử, nhật ký agent
   admin/     API quản trị: người dùng, chuỗi, nhật ký admin; lệnh CLI cấp quyền admin
   server/    ghép thành 1 binary: router /api, middleware bảo mật (Origin, header, IP), OpenAPI, phục vụ web/dist
 web/         React + Vite + TanStack Router/Query + shadcn/ui

@@ -107,6 +107,8 @@ pub struct UsageScope {
     pub branch_id: Option<BranchId>,
     /// Agent đang chạy (thành viên `kind=agent`).
     pub agent: Option<MemberId>,
+    /// Chạy thử: vẫn đếm, ghi riêng (không tính vào hạn mức của agent).
+    pub is_test: bool,
 }
 
 /// Vì sao không lấy được LLM.
@@ -319,11 +321,11 @@ impl Llm {
     /// Lỗi ghi lượng dùng không làm hỏng câu trả lời, chỉ ghi log.
     async fn record(&self, c: Counts) {
         let r = sqlx::query(concat!(
-            "INSERT INTO ai_usage (chain_id, branch_id, agent_member_id, month, replies, calls, tokens_in, tokens_out)
-             VALUES ($1, $2, $3, ",
+            "INSERT INTO ai_usage (chain_id, branch_id, agent_member_id, is_test, month, replies, calls, tokens_in, tokens_out)
+             VALUES ($1, $2, $3, $8, ",
             this_month!(),
             ", $4, $5, $6, $7)
-             ON CONFLICT (chain_id, branch_id, agent_member_id, month) DO UPDATE SET
+             ON CONFLICT (chain_id, branch_id, agent_member_id, month, is_test) DO UPDATE SET
                  replies = ai_usage.replies + EXCLUDED.replies,
                  calls = ai_usage.calls + EXCLUDED.calls,
                  tokens_in = ai_usage.tokens_in + EXCLUDED.tokens_in,
@@ -336,6 +338,7 @@ impl Llm {
         .bind(c.calls)
         .bind(c.tokens_in.max(0))
         .bind(c.tokens_out.max(0))
+        .bind(self.scope.is_test)
         .execute(&self.db)
         .await;
         if let Err(e) = r {

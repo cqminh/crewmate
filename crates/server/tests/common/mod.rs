@@ -30,6 +30,15 @@ pub async fn app(pool: PgPool) -> Router {
 
 /// State của app trên DB test; `with_keys` = có `TOKEN_ENCRYPTION_KEYS`.
 pub async fn state(pool: PgPool, with_keys: bool) -> AppState {
+    state_with_catalog(pool, with_keys, crewmate_server::catalog()).await
+}
+
+/// Như [`state`] với danh mục app khác (thêm app giả).
+pub async fn state_with_catalog(
+    pool: PgPool,
+    with_keys: bool,
+    catalog: crewmate_apps::Catalog,
+) -> AppState {
     migrate(&pool).await.unwrap();
     let config = Config::from_lookup(|k| match k {
         "DATABASE_URL" => Some("postgres://khong-dung".into()),
@@ -40,7 +49,7 @@ pub async fn state(pool: PgPool, with_keys: bool) -> AppState {
     .unwrap();
     let mailer = Arc::new(Mailer::from_config(&config));
     let identity = Identity::new(pool.clone(), &config, mailer);
-    AppState::new(pool, config, identity)
+    AppState::with_catalog(pool, config, identity, catalog)
 }
 
 /// Đăng ký + cấp quyền admin (như lệnh CLI) → trình duyệt của admin.

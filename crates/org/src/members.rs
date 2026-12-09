@@ -188,8 +188,8 @@ async fn lock_member(
     chain_id: ChainId,
     member_id: MemberId,
 ) -> ApiResult<String> {
-    let row: Option<(bool, String)> = sqlx::query_as(
-        "SELECT is_owner, display_name FROM members
+    let row: Option<(bool, String, String)> = sqlx::query_as(
+        "SELECT is_owner, kind, display_name FROM members
          WHERE chain_id = $1 AND id = $2 AND status <> 'removed' FOR UPDATE",
     )
     .bind(chain_id)
@@ -198,13 +198,17 @@ async fn lock_member(
     .await?;
     match row {
         None => Err(ApiError::not_found()),
-        Some((true, _)) => Err(owner_fixed()),
-        Some((false, name)) => Ok(name),
+        Some((true, ..)) => Err(owner_fixed()),
+        Some((_, kind, _)) if kind == "agent" => Err(ApiError::conflict(
+            "agent_member",
+            "Agent được sửa / xoá ở trang Agent.",
+        )),
+        Some((false, _, name)) => Ok(name),
     }
 }
 
 /// Phạm vi + quyền hiện tại (để ghi nhật ký trước / sau).
-async fn snapshot(
+pub async fn snapshot(
     conn: &mut PgConnection,
     chain_id: ChainId,
     member_id: MemberId,

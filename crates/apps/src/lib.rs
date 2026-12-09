@@ -7,6 +7,8 @@
 //! [`Catalog::new`] kiểm danh mục lúc khởi động (trùng id / menu, thiếu app phụ thuộc, phụ thuộc vòng…):
 //! sai thì server không chạy.
 
+mod agent;
+
 use std::{
     collections::{HashMap, HashSet},
     future::Future,
@@ -21,6 +23,10 @@ use crewmate_kernel::{
 use serde::Serialize;
 use sqlx::PgConnection;
 use utoipa::ToSchema;
+
+pub use agent::{
+    AgentTemplate, AgentTool, Autonomy, Level, SourceKind, ToolCtx, ToolOutput, ToolSchema,
+};
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
@@ -101,6 +107,28 @@ pub trait App: Send + Sync + 'static {
     ) -> BoxFuture<'a, ApiResult<()>> {
         Box::pin(async { Ok(()) })
     }
+
+    /// Chuỗi vừa tắt app `app_id` (gọi cho mọi app trong danh mục, cùng transaction).
+    /// Vd app Agent tạm dừng các agent tạo từ mẫu của app bị tắt.
+    fn on_app_disabled<'a>(
+        &'a self,
+        _conn: &'a mut PgConnection,
+        _ctx: &'a InstallCtx,
+        _catalog: &'a Catalog,
+        _app_id: &'static str,
+    ) -> BoxFuture<'a, ApiResult<()>> {
+        Box::pin(async { Ok(()) })
+    }
+
+    /// Mẫu agent app cung cấp.
+    fn agent_templates(&self) -> &'static [AgentTemplate] {
+        &[]
+    }
+
+    /// Công cụ agent app cung cấp.
+    fn tools(&self) -> Vec<Arc<dyn AgentTool>> {
+        Vec::new()
+    }
 }
 
 /// App chỉ có manifest, chưa có bước cài đặt riêng.
@@ -133,6 +161,10 @@ pub struct Catalog {
     /// Menu theo thứ tự hiện trên thanh bên: app nghiệp vụ trước, app lõi sau.
     menus: Vec<(&'static AppManifest, &'static Menu)>,
     niches: Vec<Niche>,
+    /// Mẫu agent, theo thứ tự app.
+    templates: Vec<&'static AgentTemplate>,
+    /// Công cụ agent, theo thứ tự app.
+    tools: Vec<Arc<dyn AgentTool>>,
 }
 
 impl std::fmt::Debug for Catalog {
@@ -229,12 +261,36 @@ impl Catalog {
             }
         }
 
+        let (templates, tools) = agent_parts(&ordered);
+
         Self {
             apps: ordered,
             by_id,
             menus,
             niches,
+            templates,
+            tools,
         }
+    }
+
+    /// Mọi app, theo thứ tự phụ thuộc.
+    pub fn apps(&self) -> impl Iterator<Item = &dyn App> + '_ {
+        self.apps.iter().map(|a| a.as_ref())
+    }
+
+    pub fn templates(&self) -> impl Iterator<Item = &'static AgentTemplate> + '_ {
+        self.templates.iter().copied()
+    }
+
+    pub fn template(&self, key: &str) -> Option<&'static AgentTemplate> {
+        self.templates().find(|t| t.key == key)
+    }
+
+    pub fn tool(&self, key: &str) -> Option<&dyn AgentTool> {
+        self.tools
+            .iter()
+            .find(|t| t.key() == key)
+            .map(|t| t.as_ref())
     }
 
     /// Mọi app, theo thứ tự phụ thuộc.
@@ -308,6 +364,56 @@ impl Catalog {
             })
             .collect()
     }
+}
+
+/// Gom mẫu agent + công cụ của mọi app, kiểm: đúng app khai báo, không trùng, tên công cụ hợp lệ,
+/// công cụ của mẫu có thật và thuộc app của mẫu / app nó cần / app lõi. Sai → panic.
+fn agent_parts(apps: &[Arc<dyn App>]) -> (Vec<&'static AgentTemplate>, Vec<Arc<dyn AgentTool>>) {
+    let mut tools: Vec<Arc<dyn AgentTool>> = Vec::new();
+    for a in apps {
+        for t in a.tools() {
+            let key = t.key();
+            assert_eq!(t.app_id(), a.manifest().id, "công cụ {key}: sai app");
+            assert!(
+                !key.is_empty()
+                    && key
+                        .bytes()
+                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_'),
+                "công cụ {key}: tên chỉ gồm a-z, 0-9, _"
+            );
+            assert!(tools.iter().all(|x| x.key() != key), "trùng công cụ {key}");
+            tools.push(t);
+        }
+    }
+    let manifest = |id: &str| apps.iter().map(|a| a.manifest()).find(|m| m.id == id);
+    let mut templates: Vec<&'static AgentTemplate> = Vec::new();
+    for a in apps {
+        let m = a.manifest();
+        for t in a.agent_templates() {
+            assert_eq!(t.app_id, m.id, "mẫu agent {}: sai app", t.key);
+            assert!(
+                templates.iter().all(|x| x.key != t.key),
+                "trùng mẫu agent {}",
+                t.key
+            );
+            for key in t.tools {
+                let tool = tools
+                    .iter()
+                    .find(|x| x.key() == *key)
+                    .unwrap_or_else(|| panic!("mẫu agent {}: công cụ không có: {key}", t.key));
+                let owner = manifest(tool.app_id()).expect("đã kiểm");
+                assert!(
+                    owner.id == m.id || owner.core || m.depends_on.contains(&owner.id),
+                    "mẫu agent {}: công cụ {key} thuộc app {} mà app {} không cần",
+                    t.key,
+                    owner.id,
+                    m.id
+                );
+            }
+            templates.push(t);
+        }
+    }
+    (templates, tools)
 }
 
 #[cfg(test)]
@@ -423,5 +529,139 @@ mod tests {
     fn core_app_cannot_need_optional_app() {
         static CORE: AppManifest = app("core.x", true, &["products"], &[]);
         catalog(&[&PRODUCTS, &CORE]);
+    }
+}
+
+#[cfg(test)]
+mod agent_tests {
+    use super::*;
+    use serde_json::{Value, json};
+
+    struct Tool(&'static str, &'static str);
+
+    impl AgentTool for Tool {
+        fn key(&self) -> &'static str {
+            self.0
+        }
+        fn label(&self) -> &'static str {
+            self.0
+        }
+        fn app_id(&self) -> &'static str {
+            self.1
+        }
+        fn menu(&self) -> Option<&'static str> {
+            None
+        }
+        fn writes(&self) -> bool {
+            false
+        }
+        fn schema(&self) -> ToolSchema {
+            ToolSchema {
+                description: "",
+                parameters: json!({}),
+            }
+        }
+        fn call<'a>(
+            &'a self,
+            _: &'a mut PgConnection,
+            _: &'a ToolCtx,
+            _: Value,
+        ) -> BoxFuture<'a, ApiResult<ToolOutput>> {
+            Box::pin(async { Ok(ToolOutput::Data(json!({}))) })
+        }
+    }
+
+    struct WithAgents {
+        m: &'static AppManifest,
+        templates: &'static [AgentTemplate],
+        tools: Vec<(&'static str, &'static str)>,
+    }
+
+    impl App for WithAgents {
+        fn manifest(&self) -> &'static AppManifest {
+            self.m
+        }
+        fn agent_templates(&self) -> &'static [AgentTemplate] {
+            self.templates
+        }
+        fn tools(&self) -> Vec<Arc<dyn AgentTool>> {
+            self.tools
+                .iter()
+                .map(|(k, a)| Arc::new(Tool(k, a)) as Arc<dyn AgentTool>)
+                .collect()
+        }
+    }
+
+    static A: AppManifest = AppManifest {
+        id: "a",
+        name: "A",
+        summary: "",
+        description_md: "",
+        category: Category::Sales,
+        core: false,
+        depends_on: &[],
+        menus: &[],
+    };
+    static B: AppManifest = AppManifest {
+        id: "b",
+        name: "B",
+        summary: "",
+        description_md: "",
+        category: Category::Sales,
+        core: false,
+        depends_on: &[],
+        menus: &[],
+    };
+
+    const fn template(tools: &'static [&'static str]) -> AgentTemplate {
+        AgentTemplate {
+            key: "b.helper",
+            app_id: "b",
+            name: "",
+            description: "",
+            sources: &[],
+            tools,
+            base_prompt: "",
+            default_autonomy: Autonomy::Draft,
+        }
+    }
+
+    fn build(tools_of_b: &'static [&'static str]) -> Catalog {
+        let templates: &'static [AgentTemplate] = Box::leak(Box::new([template(tools_of_b)]));
+        Catalog::new(
+            vec![
+                Arc::new(WithAgents {
+                    m: &A,
+                    templates: &[],
+                    tools: vec![("a_tool", "a")],
+                }),
+                Arc::new(WithAgents {
+                    m: &B,
+                    templates,
+                    tools: vec![("b_tool", "b")],
+                }),
+            ],
+            vec![],
+        )
+    }
+
+    #[test]
+    fn templates_and_tools_are_registered() {
+        let c = build(&["b_tool"]);
+        assert_eq!(c.template("b.helper").unwrap().tools, ["b_tool"]);
+        assert_eq!(c.tool("a_tool").unwrap().app_id(), "a");
+        assert!(c.tool("khong_co").is_none());
+    }
+
+    #[test]
+    #[should_panic(expected = "công cụ không có")]
+    fn template_tool_must_exist() {
+        build(&["khong_co"]);
+    }
+
+    #[test]
+    #[should_panic(expected = "mà app b không cần")]
+    fn template_cannot_use_tools_of_unrelated_apps() {
+        build(&["a_tool"]);
     }
 }

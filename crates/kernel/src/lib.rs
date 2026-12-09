@@ -1,9 +1,16 @@
-//! Phần dùng chung cho mọi crate: cấu hình, kết nối DB, lỗi API, kiểu ID.
+//! Phần dùng chung cho mọi crate: cấu hình, DB, lỗi API, kiểu ID, bí mật, mã ngẫu nhiên,
+//! giới hạn tần suất, gửi email.
 
 pub mod config;
+pub mod crypto;
 pub mod db;
 pub mod error;
+pub mod http;
 pub mod ids;
+pub mod mail;
+pub mod ratelimit;
+pub mod secret;
 
 pub use config::{AppEnv, Config};
 pub use error::{ApiError, ApiResult};
+pub use secret::SecretString;

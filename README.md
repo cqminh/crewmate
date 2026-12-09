@@ -15,10 +15,15 @@ npm run dev
 ```
 Lần đầu tự tạo `.env` từ `.env.example` và cài thư viện web. Lệnh này bật Postgres → chạy server Rust (http://127.0.0.1:4100) + web Vite (http://localhost:5173, gọi `/api` qua proxy). Sửa code Rust thì Ctrl+C rồi chạy lại; web tự nạp lại.
 
+## Email khi dev
+`.env` mặc định có `DEV_EMAIL_CODE=123456`: mọi mã xác nhận là **123456**, không gửi email nào → đăng ký bằng email giả được.
+Muốn thử gửi thật qua Resend: comment dòng `DEV_EMAIL_CODE`, điền `RESEND_API_KEY` + `MAIL_FROM` (domain đã xác thực trên Resend), chạy lại.
+Không có key và không đặt `DEV_EMAIL_CODE` → nội dung email (kèm mã) in ra log server.
+
 ## Lệnh khác
 | Lệnh | Việc |
 |---|---|
-| `npm run check` | fmt + clippy + test Rust + kiểm kiểu web — chạy trước khi commit |
+| `npm run check` | fmt + clippy + test Rust + kiểm kiểu web — chạy trước khi commit (test cần Postgres dev đang chạy) |
 | `npm run gen:api` | Sinh lại client TS (`web/src/api/schema.d.ts`) từ OpenAPI của server — chạy sau khi đổi API |
 | `npm run build` | Build web (`web/dist`) + binary release; chạy binary là có cả web lẫn API |
 | `npm run db:up` / `db:down` / `db:psql` | Bật / tắt / mở psql Postgres dev |
@@ -26,8 +31,10 @@ Lần đầu tự tạo `.env` từ `.env.example` và cài thư viện web. L�
 ## Cấu trúc
 ```
 crates/
-  kernel/    cấu hình, DB + migration, lỗi API, kiểu ID
-  server/    ghép thành 1 binary: router /api, OpenAPI, phục vụ web/dist
+  kernel/    cấu hình, DB + migration, lỗi API, kiểu ID, bí mật, mã ngẫu nhiên, giới hạn tần suất, gửi email (Resend)
+  audit/     nhật ký thao tác
+  identity/  tài khoản, đăng ký / đăng nhập bằng mã email, phiên, mức bảo vệ route (ApiRouter + Access)
+  server/    ghép thành 1 binary: router /api, middleware bảo mật (Origin, header, IP), OpenAPI, phục vụ web/dist
 web/         React + Vite + TanStack Router/Query + shadcn/ui
 scripts/     dev.mjs (chạy dev bằng 1 lệnh)
 compose.yaml Postgres dev

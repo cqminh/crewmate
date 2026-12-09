@@ -1,8 +1,9 @@
-use std::sync::Arc;
+use std::{net::SocketAddr, sync::Arc};
 
 use anyhow::Context;
-use crewmate_kernel::{Config, db};
-use crewmate_server::{AppState, build_router, openapi_json};
+use crewmate_identity::Identity;
+use crewmate_kernel::{Config, db, mail::Mailer};
+use crewmate_server::{AppState, build_router, migrate, openapi_json};
 use tracing_subscriber::{EnvFilter, fmt};
 
 #[tokio::main]
@@ -22,12 +23,24 @@ async fn main() -> anyhow::Result<()> {
 
     let config = Config::from_env()?;
     let pool = db::connect(&config.database_url).await?;
-    db::migrate(&pool, &[&db::MIGRATOR]).await?;
+    migrate(&pool).await?;
+
+    let mailer = Arc::new(Mailer::from_config(&config));
+    tracing::info!("gửi email: {}", mailer.kind());
+    if let Some(code) = &config.dev_email_code {
+        tracing::warn!("DEV_EMAIL_CODE đang bật: mọi mã email là {code}, không gửi email thật");
+    }
+    if config.dev_weak_passwords {
+        tracing::warn!("DEV_WEAK_PASSWORDS đang bật: nhận mọi mật khẩu (kể cả ngắn / dễ đoán)");
+    }
+    let identity = Identity::new(pool.clone(), &config, mailer);
+    identity.spawn_cleanup();
 
     let addr = config.bind_addr;
     let state = AppState {
         db: pool,
         config: Arc::new(config),
+        identity,
     };
     let app = build_router(state);
 
@@ -35,9 +48,12 @@ async fn main() -> anyhow::Result<()> {
         .await
         .with_context(|| format!("không mở được {addr}"))?;
     tracing::info!("Crewmate chạy tại http://{addr}");
-    axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
-        .await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal())
+    .await?;
     Ok(())
 }
 

@@ -91,7 +91,20 @@ Tiệm hoa nói riêng và buôn bán nói chung, lấy nghiệp vụ từ flowe
 - Chạy dev: `npm run dev` (Postgres docker cổng **5434**, server **4100**, web **5173**). Kiểm trước khi báo xong: `npm run check`. Đổi API → `npm run gen:api`. Lệnh + cấu trúc: `README.md`.
 - Phiên bản thư viện mới hơn hiểu biết sẵn có (sqlx 0.9, utoipa 6, axum 0.8, Vite 8, TanStack Router 1.17x, shadcn CLI mới): khi không chắc API thì đọc mã nguồn trong `~/.cargo/registry/src/` hoặc `web/node_modules/`, đừng đoán.
 - Web giữ **TypeScript 5** (openapi-typescript chưa nhận TS 7).
+- **Email: Resend** (chốt 09/12). Dev đặt `DEV_EMAIL_CODE=123456` → mọi mã là 123456, không gửi email (đăng ký email giả được); bỏ dòng đó + điền `RESEND_API_KEY`/`MAIL_FROM` để gửi thật. Dev đặt `DEV_WEAK_PASSWORDS=true` → nhận mọi mật khẩu (ngắn / dễ đoán); production bật 1 trong 2 cờ dev thì server không chạy.
+- **SQL**: hiện dùng truy vấn kiểm lúc chạy (`sqlx::query_as` + test trên Postgres thật), chưa dùng macro `query!` kiểm lúc biên dịch (cần cài `sqlx-cli` + `.sqlx` offline; làm khi CI). sqlx 0.9 vẫn chặn SQL ghép chuỗi lúc biên dịch.
+- Route `/api` chỉ thêm qua `identity::ApiRouter::route(path, Access, …)` (Public / User / Admin) — không có route quên kiểm đăng nhập; test `every_route_is_guarded` đối chiếu router với OpenAPI. Test HTTP ở `crates/server/tests/` (cần Postgres dev đang chạy).
 - Migration: mỗi crate 1 thư mục `migrations/`, tên file `YYYYMMDDhhmmss_*.sql`, chạy qua `kernel::db::migrate` (chung bảng `_sqlx_migrations`, bỏ qua bản của crate khác). Lỗi API: `kernel::ApiError` → `{error, message}`.
+
+## Bảo mật (yêu cầu cố định của người dùng, 09/12/2026)
+Sản phẩm **chạy thật, không phải demo**: phiên đăng nhập + bảo mật phải ở mức hệ thống lớn, chuẩn đối chiếu **OWASP ASVS mức 2**. Người dùng không mạnh backend → Claude chịu trách nhiệm phần này, không làm tắt ở auth, giải thích đánh đổi bằng lời dễ hiểu. Chi tiết + bảng việc "core / trước khi chạy thật": `../docs/09-core.md` mục 3 (3.5b).
+- Xác nhận lại mật khẩu trước việc nhạy cảm (> 15'); 2FA (TOTP + mã khôi phục), **bắt buộc với admin**; email báo đăng nhập lạ + mọi thay đổi tài khoản; quyền đọc từ DB mỗi request.
+- Trước khi đưa dữ liệu khách thật lên: rà soát bảo mật / pentest độc lập ít nhất 1 lần.
+- `users` = người; mỗi cách đăng nhập là 1 dòng `user_identities` (mật khẩu hôm nay, Google/Facebook/Zalo/OIDC sau) qua trait `AuthProvider`. Chỉ nối tài khoản theo email **đã xác minh** ở cả 2 phía.
+- Phiên web: token mờ, DB lưu sha256, cookie HttpOnly + SameSite=Lax + Secure khi https; đổi token khi đăng nhập; thu hồi được ngay. Không JWT cho phiên web.
+- argon2id; mã email CSPRNG lưu băm; giới hạn tần suất theo IP + email; không lộ email có tồn tại.
+- Mọi route khai báo mức bảo vệ (mặc định từ chối); kiểm Origin cho request đổi dữ liệu dùng cookie; không CORS; header bảo mật; giới hạn body; log không chứa bí mật; key ngoài mã hoá AES-256-GCM.
+- **"Đăng nhập cho bên thứ ba" = ứng dụng ngoài gọi API bằng token** (chốt 09/12): chủ chuỗi tạo *tích hợp* = thành viên `kind=integration` (thuộc chuỗi, không thuộc người), quyền chi nhánh × menu như nhân viên; token `Bearer cm_live_…` hiện 1 lần, DB lưu băm, có hạn, thu hồi ngay, giới hạn tần suất theo token, không gọi được API tài khoản / admin / việc chỉ chủ chuỗi. Chi tiết: `09-core.md` mục 3.6.
 
 ## Quy tắc làm việc
 - **Chỉ commit khi người dùng bảo rõ** ("commit đi"). "Test xong rồi commit" là điều kiện, phải đợi lệnh. Sửa xong → chạy kiểm tra → báo kết quả → hỏi có commit không. Push / merge / tạo nhánh cũng vậy.

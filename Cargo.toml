@@ -8,6 +8,8 @@ version = "0.1.0"
 
 [workspace.dependencies]
 crewmate-kernel = { path = "crates/kernel" }
+crewmate-audit = { path = "crates/audit" }
+crewmate-identity = { path = "crates/identity" }
 
 [profile.dev]
 # Biên dịch nhanh hơn trên Windows: bỏ thông tin debug của thư viện ngoài.
@@ -15,6 +17,13 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+# Băm mật khẩu argon2 ở bản debug chậm hàng giây → luôn tối ưu (dev + test).
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
 
 [profile.release]
 lto = "thin"

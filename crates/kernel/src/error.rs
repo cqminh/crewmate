@@ -1,6 +1,6 @@
 use axum::{
     Json,
-    http::StatusCode,
+    http::{HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
 };
 use serde::Serialize;
@@ -23,6 +23,9 @@ pub enum ApiError {
         code: &'static str,
         message: String,
     },
+    /// Vượt giới hạn tần suất → 429 + header `Retry-After`.
+    #[error("vượt giới hạn tần suất")]
+    RateLimited { retry_after_secs: u64 },
     /// Lỗi nội bộ: ghi log đầy đủ, chỉ trả câu chung cho web (không lộ chi tiết).
     #[error(transparent)]
     Internal(#[from] anyhow::Error),
@@ -77,6 +80,7 @@ impl From<sqlx::Error> for ApiError {
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
+        let mut retry_after = None;
         let (status, body) = match self {
             Self::Client {
                 status,
@@ -89,6 +93,19 @@ impl IntoResponse for ApiError {
                     message,
                 },
             ),
+            Self::RateLimited { retry_after_secs } => {
+                retry_after = Some(retry_after_secs);
+                (
+                    StatusCode::TOO_MANY_REQUESTS,
+                    ErrorBody {
+                        error: "rate_limited".into(),
+                        message: format!(
+                            "Bạn thao tác quá nhiều lần, vui lòng thử lại sau {}.",
+                            human_wait(retry_after_secs)
+                        ),
+                    },
+                )
+            }
             Self::Internal(e) => {
                 tracing::error!(error = ?e, "lỗi nội bộ");
                 (
@@ -100,6 +117,19 @@ impl IntoResponse for ApiError {
                 )
             }
         };
-        (status, Json(body)).into_response()
+        let mut res = (status, Json(body)).into_response();
+        if let Some(secs) = retry_after {
+            res.headers_mut()
+                .insert(header::RETRY_AFTER, HeaderValue::from(secs));
+        }
+        res
+    }
+}
+
+fn human_wait(secs: u64) -> String {
+    if secs < 60 {
+        format!("{secs} giây")
+    } else {
+        format!("{} phút", secs.div_ceil(60))
     }
 }

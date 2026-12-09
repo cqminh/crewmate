@@ -26,3 +26,20 @@ export function unwrap<T>(res: { data?: T; error?: unknown; response: Response }
     body?.message ?? "Không kết nối được server, vui lòng thử lại.",
   );
 }
+
+/** Cho API không trả thân (204): thành công thì thôi, lỗi thì ném `ApiError`. */
+export function ensureOk(res: { error?: unknown; response: Response }): void {
+  if (res.response.ok) return;
+  const body = res.error as Partial<ApiErrorBody> | undefined;
+  throw new ApiError(
+    res.response.status,
+    body?.error ?? "network",
+    body?.message ?? "Không kết nối được server, vui lòng thử lại.",
+  );
+}
+
+/** Câu lỗi tiếng Việt để hiện cho người dùng. */
+export function errorMessage(err: unknown): string {
+  if (err instanceof ApiError) return err.message;
+  return "Có lỗi xảy ra, vui lòng thử lại.";
+}

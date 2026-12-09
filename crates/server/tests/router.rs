@@ -4,7 +4,8 @@ use axum::{
     body::Body,
     http::{Request, StatusCode},
 };
-use crewmate_kernel::Config;
+use crewmate_identity::Identity;
+use crewmate_kernel::{Config, mail::Mailer};
 use crewmate_server::{AppState, build_router};
 use http_body_util::BodyExt;
 use sqlx::postgres::PgPoolOptions;
@@ -21,9 +22,15 @@ fn state(web_dist: &str) -> AppState {
     let db = PgPoolOptions::new()
         .connect_lazy(&config.database_url)
         .unwrap();
+    let identity = Identity::new(
+        db.clone(),
+        &config,
+        Arc::new(Mailer::Log { show_body: false }),
+    );
     AppState {
         db,
         config: Arc::new(config),
+        identity,
     }
 }
 

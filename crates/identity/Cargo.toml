@@ -1,0 +1,20 @@
+[package]
+name = "crewmate-identity"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+anyhow = "1.0.105"
+argon2 = { version = "0.5.3", default-features = false, features = ["alloc", "password-hash"] }
+axum = "0.8.9"
+chrono = { version = "0.4.45", features = ["serde"] }
+crewmate-audit.workspace = true
+crewmate-kernel.workspace = true
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres", "uuid", "chrono", "json", "migrate", "macros"] }
+tokio = { version = "1.54.1", features = ["rt", "time"] }
+tracing = "0.1.44"
+utoipa = { version = "6.0.0", features = ["uuid", "chrono"] }
+uuid = { version = "1.29.3", features = ["v7", "serde"] }

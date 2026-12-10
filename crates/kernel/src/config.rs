@@ -131,11 +131,15 @@ impl Config {
         self.env == AppEnv::Production
     }
 
-    /// Chạy qua https → cookie có cờ `Secure` và tiền tố `__Host-`.
+    /// Chạy qua https → cookie có cờ `Secure` và tiền tố `__Host-`, header HSTS.
+    /// Chỉ production: dev có thể đặt `PUBLIC_BASE_URL` https (tunnel nhận webhook) mà vẫn mở web
+    /// qua http trong LAN — cookie `Secure` trên http bị trình duyệt bỏ → đăng nhập xong vẫn 401.
     pub fn is_https(&self) -> bool {
-        self.public_base_url
-            .as_deref()
-            .is_some_and(|u| u.starts_with("https://"))
+        self.is_production()
+            && self
+                .public_base_url
+                .as_deref()
+                .is_some_and(|u| u.starts_with("https://"))
     }
 }
 

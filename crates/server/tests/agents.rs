@@ -290,7 +290,9 @@ async fn owner_creates_supervisor_manages_within_caps(pool: PgPool) {
     assert_eq!(chat["tools"][0]["key"], "knowledge_search");
     assert_eq!(chat["tools"][0]["menu"], "knowledge");
     assert_eq!(chat["tools"][0]["level"], "view");
-    assert_eq!(chat["tools"][1]["menu"], Value::Null);
+    assert_eq!(chat["tools"][1]["key"], "branch_info");
+    assert_eq!(chat["tools"][1]["menu"], "branches");
+    assert_eq!(chat["tools"][2]["menu"], Value::Null);
     let shop = r
         .body
         .as_array()
@@ -1073,4 +1075,86 @@ async fn agents_are_isolated_between_chains(pool: PgPool) {
         owner.get(&ag(&chain, &id)).await.body["display_name"],
         "Lan"
     );
+}
+
+#[sqlx::test(migrations = false)]
+async fn branch_info_reads_branches_in_scope(pool: PgPool) {
+    let T {
+        mut owner,
+        chain,
+        fake,
+        ..
+    } = setup(&pool).await;
+    let r = owner
+        .post(
+            &format!("/api/chains/{chain}/branches"),
+            json!({ "name": "Chi nhánh Quận 7", "address": "12 Nguyễn Thị Thập, Quận 7" }),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let q7 = r.body["id"].as_str().unwrap().to_owned();
+
+    // Agent chỉ được vào chi nhánh Quận 7.
+    let mut acc = access(&[("branches", "view")]);
+    acc["all_branches"] = json!(false);
+    acc["branch_ids"] = json!([q7]);
+    let r = owner
+        .post(
+            &ag(&chain, ""),
+            json!({ "template_key": "core.chat", "settings": settings("Lan"), "access": acc }),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let id = r.body["id"].as_str().unwrap().to_owned();
+
+    let tool_result = |run: &Value| {
+        run["steps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["type"] == "tool")
+            .unwrap()["result"]
+            .clone()
+    };
+
+    fake.push(call("branch_info", json!({})));
+    fake.push(text("Dạ"));
+    let r = owner
+        .post(&ag(&chain, &format!("{id}/test")), ask("địa chỉ ở đâu?"))
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let out = tool_result(&r.body);
+    let branches = out["branches"].as_array().unwrap();
+    assert_eq!(branches.len(), 1, "chỉ thấy chi nhánh trong phạm vi: {out}");
+    assert_eq!(branches[0]["name"], "Chi nhánh Quận 7");
+    assert_eq!(branches[0]["address"], "12 Nguyễn Thị Thập, Quận 7");
+    assert_eq!(branches[0]["opening_hours"].as_array().unwrap().len(), 7);
+    assert!(branches[0]["open_now"].is_boolean());
+
+    // Lọc không khớp → danh sách rỗng + ghi chú cho LLM.
+    fake.push(call("branch_info", json!({ "query": "Quận 1" })));
+    fake.push(text("Dạ"));
+    let r = owner
+        .post(
+            &ag(&chain, &format!("{id}/test")),
+            ask("có chi nhánh quận 1 không?"),
+        )
+        .await;
+    let out = tool_result(&r.body);
+    assert_eq!(out["branches"], json!([]));
+    assert!(out["note"].is_string());
+
+    // Đóng chi nhánh → agent không còn thấy.
+    owner
+        .post(
+            &format!("/api/chains/{chain}/branches/{q7}/close"),
+            json!({}),
+        )
+        .await;
+    fake.push(call("branch_info", json!({})));
+    fake.push(text("Dạ"));
+    let r = owner
+        .post(&ag(&chain, &format!("{id}/test")), ask("địa chỉ?"))
+        .await;
+    assert_eq!(tool_result(&r.body)["branches"], json!([]));
 }

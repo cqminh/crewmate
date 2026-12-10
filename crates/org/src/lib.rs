@@ -7,6 +7,7 @@
 //! - bảng con nối bảng cha bằng khoá ngoại kép `(chain_id, x_id)`.
 
 mod access;
+pub mod branch_tool;
 mod branches;
 mod chain_audit;
 mod chains;

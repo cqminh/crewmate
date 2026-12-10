@@ -110,7 +110,6 @@ function NewChain() {
             <>
               <CardHeader>
                 <CardTitle>Thông tin doanh nghiệp</CardTitle>
-                <CardDescription>Tên khách hàng và nhân viên sẽ thấy.</CardDescription>
               </CardHeader>
               <CardContent className="grid gap-4">
                 <Field id="chain-name" label="Tên doanh nghiệp">
@@ -142,7 +141,6 @@ function NewChain() {
             <>
               <CardHeader>
                 <CardTitle>Chi nhánh đầu tiên</CardTitle>
-                <CardDescription>Địa chỉ và giờ mở cửa, dùng cho giờ giao hàng / lịch hẹn sau này.</CardDescription>
               </CardHeader>
               <CardContent>
                 <BranchFields value={branch} onChange={setBranch} />

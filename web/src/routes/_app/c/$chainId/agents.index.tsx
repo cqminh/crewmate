@@ -5,7 +5,7 @@ import { errorMessage } from "@/api/client";
 import { FormError } from "@/components/auth-layout";
 import { ButtonLink } from "@/components/button-link";
 import { Badge } from "@/components/ui/badge";
-import { PageHeader } from "@/components/page-header";
+import { AgentSectionHeader } from "@/components/agent-tabs";
 import { EmptyState, LoadingRows } from "@/components/states";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Card, CardContent } from "@/components/ui/card";
@@ -25,9 +25,9 @@ function AgentsPage() {
   if (!menu) return <p className="text-sm text-muted-foreground">Bạn không có quyền xem Agent.</p>;
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Agent"
-        description="Agent là thành viên của đội ngũ: làm việc theo quyền được cấp, chỉ trả lời theo tri thức được gán."
+      <AgentSectionHeader
+        chainId={chainId}
+        current="agents"
         actions={
           chain.me.is_owner && (
             <ButtonLink to="/c/$chainId/agents/new" params={{ chainId }}>

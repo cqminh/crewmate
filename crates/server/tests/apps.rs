@@ -126,6 +126,7 @@ async fn chain_creation_installs_chosen_apps(pool: PgPool) {
         [
             "products",
             "orders",
+            "branches",
             "team",
             "agents",
             "knowledge",
@@ -148,6 +149,7 @@ async fn chain_creation_installs_chosen_apps(pool: PgPool) {
         [
             "products",
             "orders",
+            "branches",
             "team",
             "agents",
             "knowledge",
@@ -285,7 +287,7 @@ async fn install_and_disable_follow_dependencies(pool: PgPool) {
         .fetch_one(&pool)
         .await
         .unwrap();
-    let core = 5;
+    let core = 6;
     assert_eq!(rows, core + 2);
 
     let logged: Vec<String> = sqlx::query_scalar(

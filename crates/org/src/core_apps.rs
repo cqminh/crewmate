@@ -4,9 +4,11 @@
 
 use std::sync::Arc;
 
-use crewmate_apps::{App, AppManifest, Category, Declared, Menu, Niche};
+use crewmate_apps::{AgentTool, App, AppManifest, Category, Declared, Menu, Niche};
 
 pub const SETTINGS: &str = "core.settings";
+pub const BRANCHES: &str = "core.branches";
+pub const BRANCHES_MENU: &str = "branches";
 pub const TEAM: &str = "core.team";
 pub const APPS: &str = "core.apps";
 
@@ -51,7 +53,7 @@ static APPS_APP: AppManifest = core_app(
 static SETTINGS_APP: AppManifest = core_app(
     SETTINGS,
     "Cài đặt",
-    "Thông tin doanh nghiệp, chi nhánh, giờ mở cửa.",
+    "Thông tin doanh nghiệp, mức dùng AI, nhật ký.",
     &[Menu {
         key: "settings",
         label: "Cài đặt",
@@ -59,9 +61,33 @@ static SETTINGS_APP: AppManifest = core_app(
     }],
 );
 
-/// App lõi đứng đầu nhóm lõi trên thanh bên (Đội ngũ). Server đăng ký Agent, Tri thức ngay sau.
+static BRANCHES_APP: AppManifest = core_app(
+    BRANCHES,
+    "Chi nhánh",
+    "Địa chỉ, số điện thoại, giờ mở cửa từng chi nhánh. Agent xem được qua công cụ Xem thông tin chi nhánh.",
+    &[Menu {
+        key: BRANCHES_MENU,
+        label: "Chi nhánh",
+        owner_only: false,
+    }],
+);
+
+/// App Chi nhánh: manifest + công cụ agent `branch_info`.
+struct BranchesApp;
+
+impl App for BranchesApp {
+    fn manifest(&self) -> &'static AppManifest {
+        &BRANCHES_APP
+    }
+
+    fn tools(&self) -> Vec<Arc<dyn AgentTool>> {
+        vec![Arc::new(crate::branch_tool::BranchInfoTool)]
+    }
+}
+
+/// App lõi đứng đầu nhóm lõi trên thanh bên (Chi nhánh, Đội ngũ). Server đăng ký Agent, Tri thức ngay sau.
 pub fn apps() -> Vec<Arc<dyn App>> {
-    vec![Arc::new(Declared(&TEAM_APP))]
+    vec![Arc::new(BranchesApp), Arc::new(Declared(&TEAM_APP))]
 }
 
 /// App lõi đứng cuối thanh bên (Danh mục app, Cài đặt). Server đăng ký sau các app lõi khác.
@@ -76,7 +102,7 @@ pub fn niches() -> Vec<Niche> {
     vec![Niche {
         key: "other",
         name: "Khác",
-        summary: "Chỉ app lõi (Đội ngũ, Agent, Tri thức). Muốn dùng thêm gì thì cài trong Danh mục app.",
+        summary: "Chỉ app lõi (Chi nhánh, Đội ngũ, Agent, Tri thức). Muốn dùng thêm gì thì cài trong Danh mục app.",
         apps: &[],
     }]
 }

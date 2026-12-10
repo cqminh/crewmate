@@ -67,11 +67,16 @@ static TEMPLATES: [AgentTemplate; 1] = [AgentTemplate {
     description: "Trả lời khách theo tri thức được gán. Không có căn cứ thì nói chưa có thông tin \
         và chuyển nhân viên.",
     sources: &[SourceKind::CustomerMessage, SourceKind::Test],
-    tools: &[crewmate_knowledge::tool::KEY, HANDOFF_TOOL],
+    tools: &[
+        crewmate_knowledge::tool::KEY,
+        crewmate_org::branch_tool::KEY,
+        HANDOFF_TOOL,
+    ],
     base_prompt: "Bạn trả lời tin nhắn của khách thay mặt doanh nghiệp.\n\
         - Chỉ trả lời dựa trên phần \"Tri thức liên quan\" và kết quả công cụ. Không tự bịa giá, giờ, \
         địa chỉ, chính sách, khuyến mãi.\n\
-        - Chưa đủ thông tin thì tìm thêm bằng công cụ knowledge_search (nếu có).\n\
+        - Chưa đủ thông tin thì tìm thêm bằng công cụ knowledge_search (nếu có). Địa chỉ, giờ mở cửa \
+        chi nhánh: dùng công cụ branch_info (nếu có), không lấy từ tri thức.\n\
         - Vẫn không có căn cứ, khách cần việc ngoài khả năng của bạn, khách phàn nàn / muốn gặp người thật \
         → gọi công cụ handoff kèm lý do ngắn.\n\
         - Trả lời ngắn gọn, tự nhiên như nhắn tin, 1–3 câu.",

@@ -17,7 +17,7 @@ import { toast } from "sonner";
 import { api, errorMessage, unwrap } from "@/api/client";
 import { Field, FormError } from "@/components/auth-layout";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { PageHeader } from "@/components/page-header";
+import { AgentSectionHeader } from "@/components/agent-tabs";
 import { RowMenu } from "@/components/row-menu";
 import { SimpleSelect } from "@/components/simple-select";
 import { EmptyState, LoadingRows } from "@/components/states";
@@ -63,10 +63,7 @@ function KnowledgePage() {
   const canEdit = menu.level === "edit";
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Tri thức"
-        description="FAQ, chính sách, thông tin doanh nghiệp để agent tra cứu. Agent chỉ đọc các thư mục được gán cho nó."
-      />
+      <AgentSectionHeader chainId={chainId} current="knowledge" />
       <SearchBox chainId={chainId} />
       <Library chainId={chainId} canEdit={canEdit} />
     </div>

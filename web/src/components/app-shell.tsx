@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   LayoutGrid,
   LogOut,
+  MapPin,
   Package,
   Plus,
   ScrollText,
@@ -56,6 +57,8 @@ type NavItem = {
   icon: LucideIcon;
   link: LinkProps;
   exact?: boolean;
+  /** Trang khác cũng tính là mục này đang mở (vd Tri thức nằm trong mục Agent). */
+  also?: LinkProps[];
 };
 type NavGroup = { label?: string; items: NavItem[] };
 
@@ -66,12 +69,14 @@ const PAGES = {
   team: "/c/$chainId/team",
   apps: "/c/$chainId/apps",
   knowledge: "/c/$chainId/knowledge",
+  branches: "/c/$chainId/branches",
 } as const;
 
 /** Menu của app lõi: xếp vào nhóm "Quản lý", menu app nghiệp vụ vào nhóm "Kinh doanh". */
-const CORE_MENUS = new Set(["team", "agents", "knowledge", "apps", "settings"]);
+const CORE_MENUS = new Set(["branches", "team", "agents", "knowledge", "apps", "settings"]);
 
 const ICONS: Record<string, LucideIcon> = {
+  branches: MapPin,
   team: Users,
   agents: Bot,
   knowledge: BookOpen,
@@ -92,7 +97,22 @@ function chainNav(chain: ChainDetail): NavGroup[] {
     };
   };
   const business = chain.menus.filter((m) => !CORE_MENUS.has(m.key)).map((m) => item(m.key, m.label));
-  const core = chain.menus.filter((m) => CORE_MENUS.has(m.key)).map((m) => item(m.key, m.label));
+  const core: NavItem[] = [];
+  for (const m of chain.menus.filter((m) => CORE_MENUS.has(m.key))) {
+    // Agent + Tri thức = 1 mục "Agent" (2 tab trong trang); quyền 2 menu vẫn tách.
+    if (m.key === "knowledge" || m.key === "agents") {
+      if (core.some((i) => i.label === "Agent")) continue;
+      const hasAgents = chain.menus.some((x) => x.key === "agents");
+      const hasKnowledge = chain.menus.some((x) => x.key === "knowledge");
+      core.push({
+        ...item(hasAgents ? "agents" : "knowledge", "Agent"),
+        icon: Bot,
+        also: hasAgents && hasKnowledge ? [{ to: PAGES.knowledge, params: { chainId } }] : undefined,
+      });
+      continue;
+    }
+    core.push(item(m.key, m.label));
+  }
   return [
     {
       items: [
@@ -187,7 +207,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
 function NavButton({ item }: { item: NavItem }) {
   const matchRoute = useMatchRoute();
-  const isActive = !!matchRoute({ ...item.link, fuzzy: !item.exact } as Parameters<typeof matchRoute>[0]);
+  const isActive = [item.link, ...(item.also ?? [])].some(
+    (link) => !!matchRoute({ ...link, fuzzy: !item.exact } as Parameters<typeof matchRoute>[0]),
+  );
   return (
     <SidebarMenuButton render={<Link {...item.link} />} isActive={isActive} tooltip={item.label}>
       <item.icon />

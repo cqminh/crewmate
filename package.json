@@ -5,6 +5,7 @@
   "scripts": {
     "setup": "npm --prefix web install",
     "dev": "node scripts/dev.mjs",
+    "tunnel": "node scripts/tunnel.mjs",
     "db:up": "docker compose up -d --wait db",
     "db:down": "docker compose down",
     "admin": "cargo run -q -p crewmate-server -- admin",

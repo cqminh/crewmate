@@ -27,6 +27,7 @@ Không có key và không đặt `DEV_EMAIL_CODE` → nội dung email (kèm mã
 | `npm run gen:api` | Sinh lại client TS (`web/src/api/schema.d.ts`) từ OpenAPI của server — chạy sau khi đổi API |
 | `npm run build` | Build web (`web/dist`) + binary release; chạy binary là có cả web lẫn API |
 | `npm run db:up` / `db:down` / `db:psql` | Bật / tắt / mở psql Postgres dev |
+| `npm run tunnel` | Mở địa chỉ https công khai (cloudflared) vào server dev để Zernio gửi tin về; tự ghi `PUBLIC_BASE_URL` vào `.env` (Ctrl+C trả lại), rồi chạy lại `npm run dev` |
 | `npm run admin -- grant <email>` / `revoke <email>` | Cấp / thu quyền admin hệ thống (tài khoản phải đã xác minh email). Không có cách nào khác để thành admin. Production: `crewmate-server admin grant <email>` |
 
 ## Khoá mã hoá

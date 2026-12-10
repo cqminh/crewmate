@@ -3278,6 +3278,247 @@
         }
       }
     },
+    "/api/chains/{chain_id}/channels": {
+      "get": {
+        "tags": [
+          "channels"
+        ],
+        "summary": "Trang Kênh kết nối.",
+        "operationId": "channels_page",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelsPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/channels/connect": {
+      "post": {
+        "tags": [
+          "channels"
+        ],
+        "summary": "Bắt đầu kết nối (chỉ chủ doanh nghiệp): hệ thống tự chọn key Zernio còn ít kết nối nhất.",
+        "operationId": "channel_connect_start",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectStart"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`unknown_platform` / `platform_unavailable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`owner_only`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`no_key` (chưa có key) / `no_capacity` (mọi key hết kết nối miễn phí)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`zernio_unreachable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`encryption_unavailable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/channels/{channel_id}": {
+      "delete": {
+        "tags": [
+          "channels"
+        ],
+        "summary": "Ngắt 1 kênh (chỉ chủ doanh nghiệp): ngắt bên Zernio rồi đánh dấu đã ngắt. Hội thoại cũ vẫn giữ.",
+        "operationId": "channel_disconnect",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "channel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChannelId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelsPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`owner_only`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`zernio_unreachable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/chains/{chain_id}/events": {
       "get": {
         "tags": [
@@ -5540,6 +5781,291 @@
         }
       }
     },
+    "/api/chains/{chain_id}/zernio-keys": {
+      "post": {
+        "tags": [
+          "channels"
+        ],
+        "summary": "Thêm key Zernio (chỉ chủ doanh nghiệp, cần xác nhận lại mật khẩu). Key sai → 400 `invalid_key`, không lưu.",
+        "operationId": "zernio_key_add",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ZernioKeyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelsPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_name` / `invalid_key`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`owner_only` / `reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`duplicate_key` / `too_many`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`zernio_unreachable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`encryption_unavailable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/zernio-keys/{key_id}": {
+      "delete": {
+        "tags": [
+          "channels"
+        ],
+        "summary": "Gỡ key (chỉ chủ doanh nghiệp, cần xác nhận lại mật khẩu): ngắt các kênh của key bên Zernio, gỡ webhook,\nxoá key. Kênh của key chuyển \"đã ngắt\" (hội thoại cũ vẫn giữ).",
+        "operationId": "zernio_key_remove",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ZernioKeyId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelsPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`owner_only` / `reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`encryption_unavailable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/zernio-keys/{key_id}/webhook": {
+      "post": {
+        "tags": [
+          "channels"
+        ],
+        "summary": "Thử đăng ký nhận tin lại (sau khi sửa lỗi bên Zernio / máy chủ có địa chỉ https). Chỉ chủ doanh nghiệp.",
+        "operationId": "zernio_key_retry_webhook",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ZernioKeyId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelsPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`owner_only`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`encryption_unavailable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/connect/zernio/{token}": {
+      "get": {
+        "tags": [
+          "channels"
+        ],
+        "summary": "Mạng xã hội (qua Zernio) đưa trình duyệt về sau khi cấp quyền → lưu kênh → chuyển về trang Kênh kết nối\n(`?connected=` hoặc `?connect_error=`). Token dùng 1 lần, chỉ đúng người đã bấm kết nối.",
+        "operationId": "channel_connect_callback",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "description": "Token 1 lần của phiên kết nối",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Chuyển về trang Kênh kết nối (hoặc trang đăng nhập)"
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
@@ -5855,6 +6381,75 @@
             }
           },
           "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/webhooks/zernio/{key_id}": {
+      "post": {
+        "tags": [
+          "channels"
+        ],
+        "summary": "Nhận sự kiện từ Zernio (xác thực bằng chữ ký, không bằng phiên).",
+        "operationId": "zernio_webhook",
+        "parameters": [
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ZernioKeyId"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Sự kiện Zernio (JSON)",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookAck"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`bad_signature`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
             "content": {
               "application/json": {
                 "schema": {
@@ -7401,12 +7996,138 @@
           }
         }
       },
+      "ChannelId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "1 tài khoản mạng xã hội đã nối vào doanh nghiệp."
+      },
+      "ChannelStatus": {
+        "type": "string",
+        "enum": [
+          "connected",
+          "error"
+        ]
+      },
+      "ChannelView": {
+        "type": "object",
+        "required": [
+          "id",
+          "platform",
+          "name",
+          "status",
+          "connected_at"
+        ],
+        "properties": {
+          "avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "connected_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ChannelId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ChannelStatus"
+          },
+          "status_detail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Lý do khi `status = error`."
+          },
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ChannelsPage": {
+        "type": "object",
+        "required": [
+          "platforms",
+          "keys",
+          "can_manage",
+          "free_per_key",
+          "encryption_ready",
+          "receiving_ready"
+        ],
+        "properties": {
+          "can_manage": {
+            "type": "boolean",
+            "description": "Người xem kết nối / ngắt / quản lý key được (chủ doanh nghiệp)."
+          },
+          "encryption_ready": {
+            "type": "boolean",
+            "description": "Máy chủ có khoá mã hoá để lưu key."
+          },
+          "free_per_key": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Số kết nối miễn phí của 1 tài khoản Zernio."
+          },
+          "keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KeyView"
+            },
+            "description": "Key Zernio — chỉ chủ doanh nghiệp thấy (người khác: rỗng)."
+          },
+          "platforms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlatformView"
+            }
+          },
+          "receiving_ready": {
+            "type": "boolean",
+            "description": "Máy chủ có địa chỉ https công khai để nhận tin."
+          }
+        }
+      },
       "CodePurpose": {
         "type": "string",
         "enum": [
           "verify",
           "reset"
         ]
+      },
+      "ConnectInput": {
+        "type": "object",
+        "required": [
+          "platform"
+        ],
+        "properties": {
+          "platform": {
+            "type": "string",
+            "description": "Tên nền tảng, vd `facebook`."
+          }
+        }
+      },
+      "ConnectStart": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Mở link này (cửa sổ mới hoặc cả trang) để cấp quyền."
+          }
+        }
       },
       "CreateAgentInput": {
         "type": "object",
@@ -7664,6 +8385,15 @@
           }
         }
       },
+      "Feature": {
+        "type": "string",
+        "description": "Năng lực của 1 nền tảng (hiện trên thẻ kết nối).",
+        "enum": [
+          "messages",
+          "comments",
+          "reviews"
+        ]
+      },
       "FolderId": {
         "type": "string",
         "format": "uuid",
@@ -7835,6 +8565,13 @@
           }
         }
       },
+      "KeyStatus": {
+        "type": "string",
+        "enum": [
+          "ok",
+          "invalid"
+        ]
+      },
       "KeyUsageRow": {
         "type": "object",
         "description": "Lượng dùng theo nhà cung cấp × key trong tháng.",
@@ -7889,6 +8626,58 @@
           "tokens_out": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "KeyView": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "key_hint",
+          "status",
+          "receiving",
+          "channel_count",
+          "full",
+          "created_at"
+        ],
+        "properties": {
+          "channel_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Số kênh đang dùng key này."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "full": {
+            "type": "boolean",
+            "description": "Zernio vừa báo hết kết nối miễn phí (trong 24 giờ qua)."
+          },
+          "id": {
+            "$ref": "#/components/schemas/ZernioKeyId"
+          },
+          "key_hint": {
+            "type": "string",
+            "description": "4 ký tự cuối."
+          },
+          "name": {
+            "type": "string"
+          },
+          "receiving": {
+            "type": "boolean",
+            "description": "Đang nhận tin từ Zernio (đã đăng ký webhook)."
+          },
+          "status": {
+            "$ref": "#/components/schemas/KeyStatus"
+          },
+          "webhook_error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Lý do chưa nhận được tin."
           }
         }
       },
@@ -8383,6 +9172,45 @@
           "voice": {
             "type": "string",
             "description": "Giọng văn, mô tả ngắn (vd \"thân thiện, lễ phép, hay dùng 'dạ'\")."
+          }
+        }
+      },
+      "PlatformView": {
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "summary",
+          "features",
+          "available",
+          "channels"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "`false` = \"Sắp có\"."
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelView"
+            },
+            "description": "Kênh đã nối của nền tảng này (cũ trước)."
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Feature"
+            }
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
           }
         }
       },
@@ -9326,6 +10154,38 @@
             "type": "string"
           }
         }
+      },
+      "WebhookAck": {
+        "type": "object",
+        "required": [
+          "ok"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ZernioKeyId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "1 key Zernio của doanh nghiệp."
+      },
+      "ZernioKeyInput": {
+        "type": "object",
+        "required": [
+          "name",
+          "api_key"
+        ],
+        "properties": {
+          "api_key": {
+            "$ref": "#/components/schemas/SecretString"
+          },
+          "name": {
+            "type": "string",
+            "description": "Tên gợi nhớ, vd \"Tài khoản Zernio 1\"."
+          }
+        }
       }
     }
   },
@@ -9353,6 +10213,10 @@
     {
       "name": "threads",
       "description": "Hộp thư nội bộ: tin nhắn, việc được giao, cảnh báo"
+    },
+    {
+      "name": "channels",
+      "description": "Kênh kết nối: mạng xã hội qua Zernio"
     },
     {
       "name": "admin",

@@ -34,6 +34,8 @@ pub struct Config {
     /// Khoá mã hoá key / token lưu DB (`TOKEN_ENCRYPTION_KEYS`). Bắt buộc khi production; dev thiếu thì
     /// các chức năng lưu key báo lỗi `encryption_unavailable`.
     pub cipher: Option<Arc<Cipher>>,
+    /// Địa chỉ API Zernio (kết nối mạng xã hội). Mặc định `https://zernio.com/api/v1`.
+    pub zernio_base_url: String,
 }
 
 impl Config {
@@ -78,6 +80,10 @@ impl Config {
             .map(|spec| Cipher::parse(&spec).context("TOKEN_ENCRYPTION_KEYS không hợp lệ"))
             .transpose()?
             .map(Arc::new);
+        let zernio_base_url = get("ZERNIO_BASE_URL")
+            .unwrap_or_else(|| "https://zernio.com/api/v1".into())
+            .trim_end_matches('/')
+            .to_owned();
         if let Some(code) = &dev_email_code
             && !(code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit()))
         {
@@ -117,6 +123,7 @@ impl Config {
             mail_from,
             trust_proxy,
             cipher,
+            zernio_base_url,
         })
     }
 

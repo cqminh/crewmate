@@ -13,6 +13,7 @@ import {
   LogOut,
   MapPin,
   Package,
+  Plug,
   Plus,
   ScrollText,
   Settings,
@@ -77,16 +78,18 @@ const PAGES = {
   apps: "/c/$chainId/apps",
   knowledge: "/c/$chainId/knowledge",
   branches: "/c/$chainId/branches",
+  channels: "/c/$chainId/channels",
 } as const;
 
 /** Menu của app lõi: xếp vào nhóm "Quản lý", menu app nghiệp vụ vào nhóm "Kinh doanh". */
-const CORE_MENUS = new Set(["branches", "team", "agents", "knowledge", "apps", "settings"]);
+const CORE_MENUS = new Set(["branches", "team", "agents", "knowledge", "channels", "apps", "settings"]);
 
 const ICONS: Record<string, LucideIcon> = {
   branches: MapPin,
   team: Users,
   agents: Bot,
   knowledge: BookOpen,
+  channels: Plug,
   apps: LayoutGrid,
   settings: Settings,
   products: Package,

@@ -13,6 +13,7 @@ use axum::{
 use crewmate_agents::Agents;
 use crewmate_ai::Ai;
 use crewmate_apps::Catalog;
+use crewmate_channels::Channels;
 use crewmate_identity::{Access, ApiRouter, Identity, RouteInfo, resolve_principal};
 use crewmate_kernel::{
     ApiError, ApiResult, Config, db, error::ErrorBody, events::Bus, http::ClientInfo,
@@ -46,6 +47,7 @@ pub struct AppState {
     pub ai: Ai,
     pub agents: Agents,
     pub threads: Threads,
+    pub channels: Channels,
 }
 
 /// Mọi app + ngách của hệ thống. Thêm app = 1 dòng ở đây. Danh mục sai (thiếu app phụ thuộc,
@@ -61,6 +63,7 @@ pub fn catalog_with(extra: Vec<Arc<dyn crewmate_apps::App>>) -> Catalog {
         crewmate_org::core_apps::apps(),
         crewmate_agents::apps(),
         crewmate_knowledge::apps(),
+        crewmate_channels::apps(),
         crewmate_org::core_apps::trailing_apps(),
         crewmate_commerce::apps(),
         extra,
@@ -93,6 +96,7 @@ impl AppState {
             agents: Agents::new(db.clone(), catalog, threads.clone()),
             threads,
             knowledge: Knowledge::new(db.clone()),
+            channels: Channels::new(db.clone(), &config),
             ai: Ai::new(db.clone(), &config),
             db,
             config: Arc::new(config),
@@ -131,6 +135,12 @@ impl FromRef<AppState> for Threads {
     }
 }
 
+impl FromRef<AppState> for Channels {
+    fn from_ref(state: &AppState) -> Self {
+        state.channels.clone()
+    }
+}
+
 impl FromRef<AppState> for Org {
     fn from_ref(state: &AppState) -> Self {
         state.org.clone()
@@ -138,7 +148,7 @@ impl FromRef<AppState> for Org {
 }
 
 /// Migration của mọi crate, theo thứ tự phụ thuộc.
-pub fn migrators() -> [&'static Migrator; 8] {
+pub fn migrators() -> [&'static Migrator; 9] {
     [
         &db::MIGRATOR,
         &crewmate_audit::MIGRATOR,
@@ -148,6 +158,7 @@ pub fn migrators() -> [&'static Migrator; 8] {
         &crewmate_ai::MIGRATOR,
         &crewmate_threads::MIGRATOR,
         &crewmate_agents::MIGRATOR,
+        &crewmate_channels::MIGRATOR,
     ]
 }
 
@@ -171,6 +182,7 @@ pub fn openapi() -> utoipa::openapi::OpenApi {
         .merge_from(crewmate_ai::ApiDoc::openapi())
         .merge_from(crewmate_agents::ApiDoc::openapi())
         .merge_from(crewmate_threads::ApiDoc::openapi())
+        .merge_from(crewmate_channels::ApiDoc::openapi())
         .merge_from(crewmate_admin::ApiDoc::openapi())
 }
 
@@ -195,6 +207,7 @@ fn api_routes() -> ApiRouter<AppState> {
         .merge(crewmate_ai::routes())
         .merge(crewmate_agents::routes())
         .merge(crewmate_threads::routes())
+        .merge(crewmate_channels::routes())
         .merge(crewmate_admin::routes())
 }
 
@@ -250,8 +263,11 @@ pub fn build_router(state: AppState) -> Router {
 
 /// Chống CSRF: request đổi dữ liệu phải có `Origin` đúng địa chỉ của app.
 /// Production: đúng `PUBLIC_BASE_URL`. Dev: thêm trường hợp Origin trùng Host (Vite proxy, máy trong LAN).
+/// Trừ webhook (`/webhooks/…`): bên ngoài gọi, không dùng cookie, xác thực bằng chữ ký.
 async fn check_origin(State(config): State<Arc<Config>>, req: Request, next: Next) -> Response {
-    if matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS) {
+    if matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS)
+        || is_webhook(req.uri().path())
+    {
         return next.run(req).await;
     }
     if origin_allowed(&config, req.headers()) {
@@ -264,6 +280,12 @@ async fn check_origin(State(config): State<Arc<Config>>, req: Request, next: Nex
         )
         .into_response()
     }
+}
+
+fn is_webhook(path: &str) -> bool {
+    path.strip_prefix("/api")
+        .unwrap_or(path)
+        .starts_with("/webhooks/")
 }
 
 fn origin_allowed(config: &Config, headers: &HeaderMap) -> bool {

@@ -34,6 +34,7 @@ import { Route as AppCChainIdIndexRouteImport } from './routes/_app/c/$chainId/i
 import { Route as AppCChainIdSplatRouteImport } from './routes/_app/c/$chainId/$'
 import { Route as AppCChainIdAppsRouteImport } from './routes/_app/c/$chainId/apps'
 import { Route as AppCChainIdBranchesRouteImport } from './routes/_app/c/$chainId/branches'
+import { Route as AppCChainIdChannelsRouteImport } from './routes/_app/c/$chainId/channels'
 import { Route as AppCChainIdInboxRouteImport } from './routes/_app/c/$chainId/inbox'
 import { Route as AppCChainIdKnowledgeRouteImport } from './routes/_app/c/$chainId/knowledge'
 import { Route as AppCChainIdSettingsRouteImport } from './routes/_app/c/$chainId/settings'
@@ -166,6 +167,11 @@ const AppCChainIdBranchesRoute = AppCChainIdBranchesRouteImport.update({
   path: '/branches',
   getParentRoute: () => AppCChainIdRoute,
 } as any)
+const AppCChainIdChannelsRoute = AppCChainIdChannelsRouteImport.update({
+  id: '/channels',
+  path: '/channels',
+  getParentRoute: () => AppCChainIdRoute,
+} as any)
 const AppCChainIdInboxRoute = AppCChainIdInboxRouteImport.update({
   id: '/inbox',
   path: '/inbox',
@@ -226,6 +232,7 @@ export interface FileRoutesByFullPath {
   '/c/$chainId/$': typeof AppCChainIdSplatRoute
   '/c/$chainId/apps': typeof AppCChainIdAppsRoute
   '/c/$chainId/branches': typeof AppCChainIdBranchesRoute
+  '/c/$chainId/channels': typeof AppCChainIdChannelsRoute
   '/c/$chainId/inbox': typeof AppCChainIdInboxRoute
   '/c/$chainId/knowledge': typeof AppCChainIdKnowledgeRoute
   '/c/$chainId/settings': typeof AppCChainIdSettingsRoute
@@ -256,6 +263,7 @@ export interface FileRoutesByTo {
   '/c/$chainId/$': typeof AppCChainIdSplatRoute
   '/c/$chainId/apps': typeof AppCChainIdAppsRoute
   '/c/$chainId/branches': typeof AppCChainIdBranchesRoute
+  '/c/$chainId/channels': typeof AppCChainIdChannelsRoute
   '/c/$chainId/inbox': typeof AppCChainIdInboxRoute
   '/c/$chainId/knowledge': typeof AppCChainIdKnowledgeRoute
   '/c/$chainId/settings': typeof AppCChainIdSettingsRoute
@@ -291,6 +299,7 @@ export interface FileRoutesById {
   '/_app/c/$chainId/$': typeof AppCChainIdSplatRoute
   '/_app/c/$chainId/apps': typeof AppCChainIdAppsRoute
   '/_app/c/$chainId/branches': typeof AppCChainIdBranchesRoute
+  '/_app/c/$chainId/channels': typeof AppCChainIdChannelsRoute
   '/_app/c/$chainId/inbox': typeof AppCChainIdInboxRoute
   '/_app/c/$chainId/knowledge': typeof AppCChainIdKnowledgeRoute
   '/_app/c/$chainId/settings': typeof AppCChainIdSettingsRoute
@@ -326,6 +335,7 @@ export interface FileRouteTypes {
     | '/c/$chainId/$'
     | '/c/$chainId/apps'
     | '/c/$chainId/branches'
+    | '/c/$chainId/channels'
     | '/c/$chainId/inbox'
     | '/c/$chainId/knowledge'
     | '/c/$chainId/settings'
@@ -356,6 +366,7 @@ export interface FileRouteTypes {
     | '/c/$chainId/$'
     | '/c/$chainId/apps'
     | '/c/$chainId/branches'
+    | '/c/$chainId/channels'
     | '/c/$chainId/inbox'
     | '/c/$chainId/knowledge'
     | '/c/$chainId/settings'
@@ -390,6 +401,7 @@ export interface FileRouteTypes {
     | '/_app/c/$chainId/$'
     | '/_app/c/$chainId/apps'
     | '/_app/c/$chainId/branches'
+    | '/_app/c/$chainId/channels'
     | '/_app/c/$chainId/inbox'
     | '/_app/c/$chainId/knowledge'
     | '/_app/c/$chainId/settings'
@@ -588,6 +600,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCChainIdBranchesRouteImport
       parentRoute: typeof AppCChainIdRoute
     }
+    '/_app/c/$chainId/channels': {
+      id: '/_app/c/$chainId/channels'
+      path: '/channels'
+      fullPath: '/c/$chainId/channels'
+      preLoaderRoute: typeof AppCChainIdChannelsRouteImport
+      parentRoute: typeof AppCChainIdRoute
+    }
     '/_app/c/$chainId/inbox': {
       id: '/_app/c/$chainId/inbox'
       path: '/inbox'
@@ -682,6 +701,7 @@ interface AppCChainIdRouteChildren {
   AppCChainIdSplatRoute: typeof AppCChainIdSplatRoute
   AppCChainIdAppsRoute: typeof AppCChainIdAppsRoute
   AppCChainIdBranchesRoute: typeof AppCChainIdBranchesRoute
+  AppCChainIdChannelsRoute: typeof AppCChainIdChannelsRoute
   AppCChainIdInboxRoute: typeof AppCChainIdInboxRoute
   AppCChainIdKnowledgeRoute: typeof AppCChainIdKnowledgeRoute
   AppCChainIdSettingsRoute: typeof AppCChainIdSettingsRoute
@@ -696,6 +716,7 @@ const AppCChainIdRouteChildren: AppCChainIdRouteChildren = {
   AppCChainIdSplatRoute: AppCChainIdSplatRoute,
   AppCChainIdAppsRoute: AppCChainIdAppsRoute,
   AppCChainIdBranchesRoute: AppCChainIdBranchesRoute,
+  AppCChainIdChannelsRoute: AppCChainIdChannelsRoute,
   AppCChainIdInboxRoute: AppCChainIdInboxRoute,
   AppCChainIdKnowledgeRoute: AppCChainIdKnowledgeRoute,
   AppCChainIdSettingsRoute: AppCChainIdSettingsRoute,

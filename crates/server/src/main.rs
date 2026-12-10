@@ -56,6 +56,7 @@ async fn main() -> anyhow::Result<()> {
 
     let addr = config.bind_addr;
     let state = AppState::new(pool, config, identity);
+    state.channels.spawn_webhook_sync();
     let app = build_router(state);
 
     let listener = tokio::net::TcpListener::bind(addr)

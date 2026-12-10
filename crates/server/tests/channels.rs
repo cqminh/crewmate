@@ -1487,58 +1487,99 @@ async fn posts_publish_schedule_cancel(pool: PgPool) {
 // ---------- Key AI riêng ----------
 
 #[sqlx::test(migrations = false)]
-async fn own_ai_key_is_used_and_not_limited(pool: PgPool) {
+async fn own_ai_providers_rotate_keys_and_skip_system_limit(pool: PgPool) {
     let mut t = setup(&pool).await;
-    let r = t.owner.get(&url(&t.chain, "ai-key")).await;
+    let base = url(&t.chain, "ai/providers");
+    let r = t.owner.get(&base).await;
     assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
-    assert!(r.body["key"].is_null());
+    assert_eq!(r.body["providers"], json!([]));
+    assert_eq!(r.body["fixed_base_url"], true);
 
-    // Thiếu key → 400; thử key → gọi đúng địa chỉ + key.
-    let input = json!({ "kind": "openai_compatible", "base_url": "http://localhost:8000/v1", "model": "m1",
-                        "enabled": true });
-    let r = t.owner.put(&url(&t.chain, "ai-key"), input.clone()).await;
-    assert_eq!(r.code(), "key_required");
-    t.llm.push(say("OK"));
+    // Loại chính thức: địa chỉ tự nhập bị bỏ qua (chống SSRF), luôn dùng địa chỉ chính thức.
     let r = t
         .owner
         .post(
-            &url(&t.chain, "ai-key/test"),
-            json!({ "kind": "openai_compatible", "base_url": "http://localhost:8000/v1", "model": "m1",
-                    "api_key": "sk-own-12345678" }),
-        )
-        .await;
-    assert_eq!(r.body["ok"], true, "{:?}", r.body);
-    let mut with_key = input.clone();
-    with_key["api_key"] = json!("sk-own-12345678");
-    let r = t.owner.put(&url(&t.chain, "ai-key"), with_key).await;
-    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
-    assert_eq!(r.body["key"]["key_hint"], "5678");
-    assert!(
-        !r.body.to_string().contains("sk-own"),
-        "không trả key về web"
-    );
-
-    // AI hệ thống tắt + hết hạn mức → doanh nghiệp có key riêng vẫn chạy, đếm riêng.
-    sqlx::query("UPDATE ai_settings SET enabled = false, monthly_limit = 1")
-        .execute(&pool)
-        .await
-        .unwrap();
-    t.clients.lock().unwrap().clear();
-    t.llm.push(say("Bài viết"));
-    let r = t
-        .owner
-        .post(
-            &url(&t.chain, "posts/ai-write"),
-            json!({ "brief": "khai trương" }),
+            &base,
+            json!({ "kind": "openai", "name": "OpenAI", "base_url": "http://169.254.169.254", "model": "gpt-x" }),
         )
         .await;
     assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
     assert_eq!(
+        r.body["providers"][0]["base_url"],
+        "https://api.openai.com/v1"
+    );
+    let openai = r.body["providers"][0]["id"].as_str().unwrap().to_owned();
+    // "Tương thích OpenAI" tự nhập địa chỉ (dev cho http), dùng trước OpenAI.
+    let r = t
+        .owner
+        .post(
+            &base,
+            json!({ "kind": "openai_compatible", "name": "DeepSeek", "base_url": "http://localhost:8000/v1",
+                    "model": "m1" }),
+        )
+        .await;
+    let own = r.body["providers"][1]["id"].as_str().unwrap().to_owned();
+    let r = t
+        .owner
+        .post(&format!("{base}/{own}/move"), json!({ "direction": "up" }))
+        .await;
+    assert_eq!(r.body["providers"][0]["id"], own.as_str());
+    for (label, key) in [("Key 1", "sk-own-11111111"), ("Key 2", "sk-own-22222222")] {
+        let r = t
+            .owner
+            .post(
+                &format!("{base}/{own}/keys"),
+                json!({ "label": label, "api_key": key }),
+            )
+            .await;
+        assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    }
+    assert_eq!(r_keys(&t.owner.get(&base).await.body, 0), ["1111", "2222"]);
+    assert!(
+        !t.owner.get(&base).await.body.to_string().contains("sk-own"),
+        "không trả key về web"
+    );
+    t.llm.push(say("OK"));
+    let r = t.owner.post(&format!("{base}/{own}/test"), json!({})).await;
+    assert_eq!(r.body["ok"], true, "{:?}", r.body);
+
+    // AI hệ thống tắt + hết hạn mức → doanh nghiệp có key riêng vẫn chạy; key xoay vòng, sai key → key kế.
+    sqlx::query("UPDATE ai_settings SET enabled = false, monthly_limit = 1")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let write = async |t: &mut T| {
+        t.owner
+            .post(
+                &url(&t.chain, "posts/ai-write"),
+                json!({ "brief": "khai trương" }),
+            )
+            .await
+    };
+    let local = "http://localhost:8000/v1".to_owned();
+    t.clients.lock().unwrap().clear();
+    t.llm.push(say("Bài 1"));
+    assert_eq!(write(&mut t).await.status, StatusCode::OK);
+    t.llm.push(Err(crewmate_ai::LlmError {
+        status: Some(401),
+        message: "sai key".into(),
+    }));
+    t.llm.push(say("Bài 2"));
+    assert_eq!(write(&mut t).await.status, StatusCode::OK);
+    // Mỗi lượt dựng client cho mọi key riêng theo thứ tự thử: lượt 2 bắt đầu bằng key 2 (lâu chưa dùng hơn),
+    // key 2 sai → key 1 trả lời (lỗi ghi vào key 2).
+    let k1 = (local.clone(), Some("sk-own-11111111".to_owned()));
+    let k2 = (local.clone(), Some("sk-own-22222222".to_owned()));
+    assert_eq!(
         t.clients.lock().unwrap().as_slice(),
-        &[(
-            "http://localhost:8000/v1".to_owned(),
-            Some("sk-own-12345678".to_owned())
-        )]
+        &[k1.clone(), k2.clone(), k2, k1]
+    );
+    let page = t.owner.get(&base).await.body;
+    assert!(
+        page["providers"][0]["keys"][1]["last_error"]
+            .as_str()
+            .unwrap()
+            .contains("sai key")
     );
     let (byok, calls): (bool, i64) =
         sqlx::query_as("SELECT byok, calls FROM ai_usage WHERE chain_id = $1::uuid")
@@ -1547,23 +1588,48 @@ async fn own_ai_key_is_used_and_not_limited(pool: PgPool) {
             .await
             .unwrap();
     assert!(byok);
-    assert_eq!(calls, 1);
+    assert_eq!(calls, 3);
+    // Lượng dùng theo key riêng gắn doanh nghiệp (báo cáo của admin bỏ qua).
+    let own_rows: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM ai_provider_usage WHERE chain_id = $1::uuid")
+            .bind(&t.chain)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(own_rows > 0);
 
-    // Nhân viên / doanh nghiệp khác không xem được.
+    // Người ngoài: không thấy; doanh nghiệp khác không đụng được nhà cung cấp này qua doanh nghiệp của mình.
     let mut other = Browser::new(&t.app);
     other.signup("khac3@kenh.test").await;
-    let r = other.get(&url(&t.chain, "ai-key")).await;
+    assert_eq!(other.get(&base).await.status, StatusCode::NOT_FOUND);
+    let chain_b = other.create_chain("Shop khác").await;
+    let r = other
+        .delete(&format!("/api/chains/{chain_b}/ai/providers/{own}"))
+        .await;
     assert_eq!(r.status, StatusCode::NOT_FOUND);
+    let r = other
+        .get(&format!("/api/chains/{chain_b}/ai/providers"))
+        .await;
+    assert_eq!(r.body["providers"], json!([]));
 
-    // Xoá → về AI hệ thống (đang tắt).
-    let r = t.owner.delete(&url(&t.chain, "ai-key")).await;
-    assert!(r.body["key"].is_null());
+    // Tắt hết nhà cung cấp riêng → về AI hệ thống (đang tắt).
     let r = t
         .owner
-        .post(
-            &url(&t.chain, "posts/ai-write"),
-            json!({ "brief": "khai trương" }),
+        .put(
+            &format!("{base}/{own}"),
+            json!({ "name": "DeepSeek", "base_url": "http://localhost:8000/v1", "model": "m1", "enabled": false }),
         )
         .await;
-    assert_eq!(r.code(), "ai_unavailable");
+    assert_eq!(r.body["providers"][0]["enabled"], false, "{:?}", r.body);
+    assert_eq!(write(&mut t).await.code(), "ai_unavailable");
+    let _ = openai;
+}
+
+fn r_keys(page: &serde_json::Value, i: usize) -> Vec<String> {
+    page["providers"][i]["keys"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|k| k["key_hint"].as_str().unwrap().to_owned())
+        .collect()
 }

@@ -15,7 +15,7 @@ export interface paths {
         get: operations["list_providers"];
         put?: never;
         /** Thêm nhà cung cấp (vào cuối thứ tự dùng). */
-        post: operations["create_provider"];
+        post: operations["admin_create_provider"];
         delete?: never;
         options?: never;
         head?: never;
@@ -31,10 +31,10 @@ export interface paths {
         };
         get?: never;
         /** Sửa nhà cung cấp. */
-        put: operations["update_provider"];
+        put: operations["admin_update_provider"];
         post?: never;
         /** Xoá nhà cung cấp cùng mọi key của nó (số liệu lượng dùng giữ lại). */
-        delete: operations["delete_provider"];
+        delete: operations["admin_delete_provider"];
         options?: never;
         head?: never;
         patch?: never;
@@ -49,8 +49,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Thêm key cho nhà cung cấp (không giới hạn số key, tối đa 50 cho an toàn). */
-        post: operations["add_key"];
+        /** Thêm key cho nhà cung cấp (tối đa 50 cho an toàn). */
+        post: operations["admin_add_key"];
         delete?: never;
         options?: never;
         head?: never;
@@ -68,11 +68,11 @@ export interface paths {
         put?: never;
         post?: never;
         /** Xoá key (bản mã bị xoá khỏi DB; số liệu lượng dùng giữ lại). */
-        delete: operations["delete_key"];
+        delete: operations["admin_delete_key"];
         options?: never;
         head?: never;
         /** Đổi tên / bật / tắt key. */
-        patch: operations["update_key"];
+        patch: operations["admin_update_key"];
         trace?: never;
     };
     "/api/admin/ai/providers/{provider_id}/move": {
@@ -85,7 +85,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Đổi thứ tự dùng (lên = được dùng trước). */
-        post: operations["move_provider"];
+        post: operations["admin_move_provider"];
         delete?: never;
         options?: never;
         head?: never;
@@ -101,11 +101,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Thử kết nối 1 nhà cung cấp (với 1 key cụ thể hoặc key đang bật đầu tiên), kể cả khi đang tắt.
-         *     Không tính vào lượng dùng.
-         */
-        post: operations["test_provider"];
+        /** Thử kết nối 1 nhà cung cấp. Không tính vào lượng dùng. */
+        post: operations["admin_test_provider"];
         delete?: never;
         options?: never;
         head?: never;
@@ -674,26 +671,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/chains/{chain_id}/ai-key": {
+    "/api/chains/{chain_id}/ai/providers": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Key AI riêng của doanh nghiệp (chỉ chủ doanh nghiệp). */
-        get: operations["chain_ai_key_get"];
-        /** Lưu key AI riêng (chỉ chủ doanh nghiệp, cần xác nhận lại mật khẩu). Ghi nhật ký (không ghi key). */
-        put: operations["chain_ai_key_save"];
-        post?: never;
-        /** Xoá key AI riêng → doanh nghiệp dùng lại AI của hệ thống (chỉ chủ, cần xác nhận lại mật khẩu). */
-        delete: operations["chain_ai_key_delete"];
+        /** Nhà cung cấp AI riêng của doanh nghiệp + key (chỉ chủ doanh nghiệp). */
+        get: operations["chain_ai_providers_list"];
+        put?: never;
+        /** Thêm nhà cung cấp AI riêng (vào cuối thứ tự dùng). */
+        post: operations["chain_ai_provider_create"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/chains/{chain_id}/ai-key/test": {
+    "/api/chains/{chain_id}/ai/providers/{provider_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Sửa nhà cung cấp AI riêng. */
+        put: operations["chain_ai_provider_update"];
+        post?: never;
+        /** Xoá nhà cung cấp AI riêng cùng mọi key của nó. */
+        delete: operations["chain_ai_provider_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/ai/providers/{provider_id}/keys": {
         parameters: {
             query?: never;
             header?: never;
@@ -702,8 +716,60 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Thử key trước khi lưu (hoặc key đang lưu khi để trống). Không tính vào lượng dùng. */
-        post: operations["chain_ai_key_test"];
+        /** Thêm key cho nhà cung cấp AI riêng. */
+        post: operations["chain_ai_key_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/ai/providers/{provider_id}/keys/{key_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Xoá key riêng. */
+        delete: operations["chain_ai_key_delete"];
+        options?: never;
+        head?: never;
+        /** Đổi tên / bật / tắt key riêng. */
+        patch: operations["chain_ai_key_update"];
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/ai/providers/{provider_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Đổi thứ tự dùng (lên = được dùng trước). */
+        post: operations["chain_ai_provider_move"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/ai/providers/{provider_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Thử kết nối 1 nhà cung cấp AI riêng (10 lần / phút / doanh nghiệp). Không tính vào lượng dùng. */
+        post: operations["chain_ai_provider_test"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2046,7 +2112,8 @@ export interface components {
             tokens_this_month: number;
         };
         AiProviderInput: {
-            base_url: string;
+            /** @description Doanh nghiệp: bỏ qua với loại khác "Tương thích OpenAI". */
+            base_url?: string;
             enabled?: boolean;
             kind: components["schemas"]["Provider"];
             model: string;
@@ -2064,7 +2131,7 @@ export interface components {
         };
         /** @description Sửa nhà cung cấp (không đổi loại: key của loại này có thể không dùng được cho loại khác). */
         AiProviderUpdate: {
-            base_url: string;
+            base_url?: string;
             enabled: boolean;
             model: string;
             name: string;
@@ -2094,6 +2161,11 @@ export interface components {
         AiProvidersPage: {
             /** @description Server có khoá mã hoá (`TOKEN_ENCRYPTION_KEYS`) → lưu key được. */
             encryption_ready: boolean;
+            /**
+             * @description `true` (key riêng của doanh nghiệp): chỉ "Tương thích OpenAI" được đổi địa chỉ API, loại khác dùng địa
+             *     chỉ chính thức.
+             */
+            fixed_base_url: boolean;
             kinds: components["schemas"]["AiProviderKind"][];
             /** @description Theo thứ tự dùng: đầu = chính, sau = dự phòng. */
             providers: components["schemas"]["AiProviderView"][];
@@ -2212,43 +2284,6 @@ export interface components {
          * @enum {string}
          */
         Category: "core" | "sales" | "booking" | "customer_care" | "operations";
-        ChainAiKey: {
-            base_url: string;
-            enabled: boolean;
-            /** @description 4 ký tự cuối của key. */
-            key_hint: string;
-            kind: components["schemas"]["Provider"];
-            /** @description Lỗi gần nhất khi gọi bằng key này (đã cắt ngắn, không chứa key). */
-            last_error?: string | null;
-            /** Format: date-time */
-            last_error_at?: string | null;
-            /** Format: date-time */
-            last_used_at?: string | null;
-            model: string;
-            /** Format: date-time */
-            updated_at: string;
-        };
-        ChainAiKeyInput: {
-            api_key?: components["schemas"]["SecretString"] | null;
-            /** @description Chỉ dùng với "Tương thích OpenAI"; loại khác luôn dùng địa chỉ chính thức. */
-            base_url?: string | null;
-            enabled: boolean;
-            kind: components["schemas"]["Provider"];
-            model: string;
-        };
-        ChainAiKeyView: {
-            /** @description Máy chủ có khoá mã hoá để lưu key chưa. */
-            encryption_ready: boolean;
-            key?: components["schemas"]["ChainAiKey"] | null;
-            /** @description Các loại nhà cung cấp chọn được, kèm địa chỉ / model gợi ý. */
-            kinds: components["schemas"]["AiProviderKind"][];
-        };
-        ChainAiTestInput: {
-            api_key?: components["schemas"]["SecretString"] | null;
-            base_url?: string | null;
-            kind: components["schemas"]["Provider"];
-            model: string;
-        };
         /** @description Trạng thái 1 app (mọi app trong danh mục) của chuỗi. */
         ChainAppView: {
             app_id: string;
@@ -3281,7 +3316,7 @@ export interface operations {
             };
         };
     };
-    create_provider: {
+    admin_create_provider: {
         parameters: {
             query?: never;
             header?: never;
@@ -3338,7 +3373,7 @@ export interface operations {
             };
         };
     };
-    update_provider: {
+    admin_update_provider: {
         parameters: {
             query?: never;
             header?: never;
@@ -3388,7 +3423,7 @@ export interface operations {
             };
         };
     };
-    delete_provider: {
+    admin_delete_provider: {
         parameters: {
             query?: never;
             header?: never;
@@ -3426,7 +3461,7 @@ export interface operations {
             };
         };
     };
-    add_key: {
+    admin_add_key: {
         parameters: {
             query?: never;
             header?: never;
@@ -3494,7 +3529,7 @@ export interface operations {
             };
         };
     };
-    delete_key: {
+    admin_delete_key: {
         parameters: {
             query?: never;
             header?: never;
@@ -3533,7 +3568,7 @@ export interface operations {
             };
         };
     };
-    update_key: {
+    admin_update_key: {
         parameters: {
             query?: never;
             header?: never;
@@ -3584,7 +3619,7 @@ export interface operations {
             };
         };
     };
-    move_provider: {
+    admin_move_provider: {
         parameters: {
             query?: never;
             header?: never;
@@ -3626,7 +3661,7 @@ export interface operations {
             };
         };
     };
-    test_provider: {
+    admin_test_provider: {
         parameters: {
             query?: never;
             header?: never;
@@ -5294,7 +5329,7 @@ export interface operations {
             };
         };
     };
-    chain_ai_key_get: {
+    chain_ai_providers_list: {
         parameters: {
             query?: never;
             header?: never;
@@ -5310,9 +5345,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChainAiKeyView"];
+                    "application/json": components["schemas"]["AiProvidersPage"];
                 };
             };
+            /** @description `owner_only` */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5331,7 +5367,7 @@ export interface operations {
             };
         };
     };
-    chain_ai_key_save: {
+    chain_ai_provider_create: {
         parameters: {
             query?: never;
             header?: never;
@@ -5342,7 +5378,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ChainAiKeyInput"];
+                "application/json": components["schemas"]["AiProviderInput"];
             };
         };
         responses: {
@@ -5351,7 +5387,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChainAiKeyView"];
+                    "application/json": components["schemas"]["AiProvidersPage"];
                 };
             };
             400: {
@@ -5372,6 +5408,165 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `too_many` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    chain_ai_provider_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                provider_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiProviderUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProvidersPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `owner_only` / `reauth_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    chain_ai_provider_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                provider_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProvidersPage"];
+                };
+            };
+            /** @description `owner_only` / `reauth_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    chain_ai_key_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                provider_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiKeyInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProvidersPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `owner_only` / `reauth_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `too_many` */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5396,6 +5591,8 @@ export interface operations {
             header?: never;
             path: {
                 chain_id: components["schemas"]["ChainId"];
+                provider_id: string;
+                key_id: string;
             };
             cookie?: never;
         };
@@ -5406,7 +5603,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChainAiKeyView"];
+                    "application/json": components["schemas"]["AiProvidersPage"];
                 };
             };
             /** @description `owner_only` / `reauth_required` */
@@ -5428,18 +5625,114 @@ export interface operations {
             };
         };
     };
-    chain_ai_key_test: {
+    chain_ai_key_update: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 chain_id: components["schemas"]["ChainId"];
+                provider_id: string;
+                key_id: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ChainAiTestInput"];
+                "application/json": components["schemas"]["AiKeyPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProvidersPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `owner_only` / `reauth_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    chain_ai_provider_move: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                provider_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiProviderMove"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProvidersPage"];
+                };
+            };
+            /** @description `owner_only` / `reauth_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    chain_ai_provider_test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                provider_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiTestInput"];
             };
         };
         responses: {
@@ -5451,14 +5744,7 @@ export interface operations {
                     "application/json": components["schemas"]["AiTestResult"];
                 };
             };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
+            /** @description `owner_only` */
             403: {
                 headers: {
                     [name: string]: unknown;

@@ -167,7 +167,7 @@ pub async fn usage_report(
          FROM ai_provider_usage u
          LEFT JOIN ai_providers p ON p.id = u.provider_id
          LEFT JOIN ai_provider_keys k ON k.id = u.key_id
-         WHERE u.month = $1
+         WHERE u.month = $1 AND u.chain_id IS NULL
          ORDER BY u.calls DESC, provider_label, key_label NULLS FIRST",
     )
     .bind(month)

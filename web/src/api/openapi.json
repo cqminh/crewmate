@@ -42,7 +42,7 @@
           "admin"
         ],
         "summary": "Thêm nhà cung cấp (vào cuối thứ tự dùng).",
-        "operationId": "create_provider",
+        "operationId": "admin_create_provider",
         "requestBody": {
           "content": {
             "application/json": {
@@ -110,7 +110,7 @@
           "admin"
         ],
         "summary": "Sửa nhà cung cấp.",
-        "operationId": "update_provider",
+        "operationId": "admin_update_provider",
         "parameters": [
           {
             "name": "provider_id",
@@ -177,7 +177,7 @@
           "admin"
         ],
         "summary": "Xoá nhà cung cấp cùng mọi key của nó (số liệu lượng dùng giữ lại).",
-        "operationId": "delete_provider",
+        "operationId": "admin_delete_provider",
         "parameters": [
           {
             "name": "provider_id",
@@ -226,8 +226,8 @@
         "tags": [
           "admin"
         ],
-        "summary": "Thêm key cho nhà cung cấp (không giới hạn số key, tối đa 50 cho an toàn).",
-        "operationId": "add_key",
+        "summary": "Thêm key cho nhà cung cấp (tối đa 50 cho an toàn).",
+        "operationId": "admin_add_key",
         "parameters": [
           {
             "name": "provider_id",
@@ -316,7 +316,7 @@
           "admin"
         ],
         "summary": "Xoá key (bản mã bị xoá khỏi DB; số liệu lượng dùng giữ lại).",
-        "operationId": "delete_key",
+        "operationId": "admin_delete_key",
         "parameters": [
           {
             "name": "provider_id",
@@ -373,7 +373,7 @@
           "admin"
         ],
         "summary": "Đổi tên / bật / tắt key.",
-        "operationId": "update_key",
+        "operationId": "admin_update_key",
         "parameters": [
           {
             "name": "provider_id",
@@ -451,7 +451,7 @@
           "admin"
         ],
         "summary": "Đổi thứ tự dùng (lên = được dùng trước).",
-        "operationId": "move_provider",
+        "operationId": "admin_move_provider",
         "parameters": [
           {
             "name": "provider_id",
@@ -510,8 +510,8 @@
         "tags": [
           "admin"
         ],
-        "summary": "Thử kết nối 1 nhà cung cấp (với 1 key cụ thể hoặc key đang bật đầu tiên), kể cả khi đang tắt.\nKhông tính vào lượng dùng.",
-        "operationId": "test_provider",
+        "summary": "Thử kết nối 1 nhà cung cấp. Không tính vào lượng dùng.",
+        "operationId": "admin_test_provider",
         "parameters": [
           {
             "name": "provider_id",
@@ -2644,13 +2644,13 @@
         }
       }
     },
-    "/api/chains/{chain_id}/ai-key": {
+    "/api/chains/{chain_id}/ai/providers": {
       "get": {
         "tags": [
           "ai"
         ],
-        "summary": "Key AI riêng của doanh nghiệp (chỉ chủ doanh nghiệp).",
-        "operationId": "chain_ai_key_get",
+        "summary": "Nhà cung cấp AI riêng của doanh nghiệp + key (chỉ chủ doanh nghiệp).",
+        "operationId": "chain_ai_providers_list",
         "parameters": [
           {
             "name": "chain_id",
@@ -2666,12 +2666,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ChainAiKeyView"
+                  "$ref": "#/components/schemas/AiProvidersPage"
                 }
               }
             }
           },
           "403": {
+            "description": "`owner_only`",
             "content": {
               "application/json": {
                 "schema": {
@@ -2691,12 +2692,12 @@
           }
         }
       },
-      "put": {
+      "post": {
         "tags": [
           "ai"
         ],
-        "summary": "Lưu key AI riêng (chỉ chủ doanh nghiệp, cần xác nhận lại mật khẩu). Ghi nhật ký (không ghi key).",
-        "operationId": "chain_ai_key_save",
+        "summary": "Thêm nhà cung cấp AI riêng (vào cuối thứ tự dùng).",
+        "operationId": "chain_ai_provider_create",
         "parameters": [
           {
             "name": "chain_id",
@@ -2711,7 +2712,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ChainAiKeyInput"
+                "$ref": "#/components/schemas/AiProviderInput"
               }
             }
           },
@@ -2722,7 +2723,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ChainAiKeyView"
+                  "$ref": "#/components/schemas/AiProvidersPage"
                 }
               }
             }
@@ -2755,8 +2756,85 @@
               }
             }
           },
-          "503": {
-            "description": "`encryption_unavailable`",
+          "409": {
+            "description": "`too_many`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/ai/providers/{provider_id}": {
+      "put": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Sửa nhà cung cấp AI riêng.",
+        "operationId": "chain_ai_provider_update",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiProviderUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiProvidersPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`owner_only` / `reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
             "content": {
               "application/json": {
                 "schema": {
@@ -2771,8 +2849,8 @@
         "tags": [
           "ai"
         ],
-        "summary": "Xoá key AI riêng → doanh nghiệp dùng lại AI của hệ thống (chỉ chủ, cần xác nhận lại mật khẩu).",
-        "operationId": "chain_ai_key_delete",
+        "summary": "Xoá nhà cung cấp AI riêng cùng mọi key của nó.",
+        "operationId": "chain_ai_provider_delete",
         "parameters": [
           {
             "name": "chain_id",
@@ -2781,6 +2859,15 @@
             "schema": {
               "$ref": "#/components/schemas/ChainId"
             }
+          },
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -2788,7 +2875,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ChainAiKeyView"
+                  "$ref": "#/components/schemas/AiProvidersPage"
                 }
               }
             }
@@ -2815,13 +2902,13 @@
         }
       }
     },
-    "/api/chains/{chain_id}/ai-key/test": {
+    "/api/chains/{chain_id}/ai/providers/{provider_id}/keys": {
       "post": {
         "tags": [
           "ai"
         ],
-        "summary": "Thử key trước khi lưu (hoặc key đang lưu khi để trống). Không tính vào lượng dùng.",
-        "operationId": "chain_ai_key_test",
+        "summary": "Thêm key cho nhà cung cấp AI riêng.",
+        "operationId": "chain_ai_key_add",
         "parameters": [
           {
             "name": "chain_id",
@@ -2830,13 +2917,338 @@
             "schema": {
               "$ref": "#/components/schemas/ChainId"
             }
+          },
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ChainAiTestInput"
+                "$ref": "#/components/schemas/AiKeyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiProvidersPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`owner_only` / `reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`too_many`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`encryption_unavailable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/ai/providers/{provider_id}/keys/{key_id}": {
+      "delete": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Xoá key riêng.",
+        "operationId": "chain_ai_key_delete",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiProvidersPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`owner_only` / `reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Đổi tên / bật / tắt key riêng.",
+        "operationId": "chain_ai_key_update",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiKeyPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiProvidersPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`owner_only` / `reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/ai/providers/{provider_id}/move": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Đổi thứ tự dùng (lên = được dùng trước).",
+        "operationId": "chain_ai_provider_move",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiProviderMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiProvidersPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`owner_only` / `reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/ai/providers/{provider_id}/test": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Thử kết nối 1 nhà cung cấp AI riêng (10 lần / phút / doanh nghiệp). Không tính vào lượng dùng.",
+        "operationId": "chain_ai_provider_test",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiTestInput"
               }
             }
           },
@@ -2852,16 +3264,8 @@
               }
             }
           },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          },
           "403": {
+            "description": "`owner_only`",
             "content": {
               "application/json": {
                 "schema": {
@@ -8794,12 +9198,12 @@
         "required": [
           "kind",
           "name",
-          "base_url",
           "model"
         ],
         "properties": {
           "base_url": {
-            "type": "string"
+            "type": "string",
+            "description": "Doanh nghiệp: bỏ qua với loại khác \"Tương thích OpenAI\"."
           },
           "enabled": {
             "type": "boolean"
@@ -8855,7 +9259,6 @@
         "description": "Sửa nhà cung cấp (không đổi loại: key của loại này có thể không dùng được cho loại khác).",
         "required": [
           "name",
-          "base_url",
           "model",
           "enabled"
         ],
@@ -8943,12 +9346,17 @@
         "required": [
           "providers",
           "kinds",
-          "encryption_ready"
+          "encryption_ready",
+          "fixed_base_url"
         ],
         "properties": {
           "encryption_ready": {
             "type": "boolean",
             "description": "Server có khoá mã hoá (`TOKEN_ENCRYPTION_KEYS`) → lưu key được."
+          },
+          "fixed_base_url": {
+            "type": "boolean",
+            "description": "`true` (key riêng của doanh nghiệp): chỉ \"Tương thích OpenAI\" được đổi địa chỉ API, loại khác dùng địa\nchỉ chính thức."
           },
           "kinds": {
             "type": "array",
@@ -9314,160 +9722,6 @@
           "customer_care",
           "operations"
         ]
-      },
-      "ChainAiKey": {
-        "type": "object",
-        "required": [
-          "kind",
-          "base_url",
-          "model",
-          "key_hint",
-          "enabled",
-          "updated_at"
-        ],
-        "properties": {
-          "base_url": {
-            "type": "string"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "key_hint": {
-            "type": "string",
-            "description": "4 ký tự cuối của key."
-          },
-          "kind": {
-            "$ref": "#/components/schemas/Provider"
-          },
-          "last_error": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Lỗi gần nhất khi gọi bằng key này (đã cắt ngắn, không chứa key)."
-          },
-          "last_error_at": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
-          "last_used_at": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
-          "model": {
-            "type": "string"
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "ChainAiKeyInput": {
-        "type": "object",
-        "required": [
-          "kind",
-          "model",
-          "enabled"
-        ],
-        "properties": {
-          "api_key": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/SecretString",
-                "description": "Trống = giữ key đang lưu (bắt buộc khi chưa có key hoặc đổi loại nhà cung cấp)."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "base_url": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Chỉ dùng với \"Tương thích OpenAI\"; loại khác luôn dùng địa chỉ chính thức."
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/Provider"
-          },
-          "model": {
-            "type": "string"
-          }
-        }
-      },
-      "ChainAiKeyView": {
-        "type": "object",
-        "required": [
-          "kinds",
-          "encryption_ready"
-        ],
-        "properties": {
-          "encryption_ready": {
-            "type": "boolean",
-            "description": "Máy chủ có khoá mã hoá để lưu key chưa."
-          },
-          "key": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/ChainAiKey",
-                "description": "`None` = chưa nhập key riêng (dùng AI của hệ thống)."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "kinds": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AiProviderKind"
-            },
-            "description": "Các loại nhà cung cấp chọn được, kèm địa chỉ / model gợi ý."
-          }
-        }
-      },
-      "ChainAiTestInput": {
-        "type": "object",
-        "required": [
-          "kind",
-          "model"
-        ],
-        "properties": {
-          "api_key": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/SecretString",
-                "description": "Trống = thử bằng key đang lưu."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "base_url": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "kind": {
-            "$ref": "#/components/schemas/Provider"
-          },
-          "model": {
-            "type": "string"
-          }
-        }
       },
       "ChainAppView": {
         "type": "object",

@@ -6,12 +6,13 @@
 //! - Thứ tự dùng: nhà cung cấp theo `position` (chính → dự phòng); trong 1 nhà cung cấp key xoay vòng (lâu chưa
 //!   dùng nhất trước). Lỗi tạm / sai key → [`Llm::chat`] thử key / nhà cung cấp kế tiếp.
 //! - Lấy LLM chỉ qua [`Ai::acquire`]: công tắc tổng tắt / không có key / hết hạn mức → [`Unavailable`];
-//!   agent khi đó không trả lời, việc chuyển cho người. Doanh nghiệp có key riêng (BYOK, `chain_ai_keys`)
-//!   thì chỉ dùng key đó, không theo công tắc tổng / hạn mức hệ thống (vẫn đếm, cột `ai_usage.byok`).
+//!   agent khi đó không trả lời, việc chuyển cho người. Doanh nghiệp có nhà cung cấp riêng dùng được (BYOK,
+//!   `ai_providers.chain_id`) thì chỉ dùng chúng, không theo công tắc tổng / hạn mức hệ thống (vẫn đếm,
+//!   cột `ai_usage.byok`).
 //! - Mọi lượt gọi qua [`Llm::chat`] tự cộng vào `ai_usage` (chuỗi × chi nhánh × agent × tháng giờ VN) và
 //!   `ai_provider_usage` (nhà cung cấp × key × tháng).
 
-mod chain_key;
+mod chain_ai;
 mod handlers;
 pub mod llm;
 mod providers;
@@ -35,7 +36,6 @@ use sqlx::{PgExecutor, PgPool, migrate::Migrator};
 use utoipa::{OpenApi, ToSchema};
 use uuid::Uuid;
 
-pub use chain_key::{ChainAiKey, ChainAiKeyInput, ChainAiKeyView, ChainAiTestInput};
 pub use handlers::{
     AiSettingsInput, AiSettingsView, AiTestResult, ChainUsageReport, MonthUsage, UsageBreakdown,
     UsageTotals,
@@ -272,8 +272,8 @@ pub(crate) struct EndpointRow {
 }
 
 struct Endpoint {
-    /// Key riêng của doanh nghiệp (BYOK): không ghi lượng dùng theo nhà cung cấp của hệ thống.
-    byok: bool,
+    /// Nhà cung cấp riêng của doanh nghiệp (BYOK); `None` = của hệ thống.
+    chain_id: Option<ChainId>,
     provider_id: Uuid,
     provider_name: String,
     key_id: Option<Uuid>,
@@ -344,16 +344,21 @@ impl Ai {
         })
     }
 
-    /// Các chỗ gọi được, theo thứ tự dùng: nhà cung cấp theo `position`, key lâu chưa dùng nhất trước.
-    async fn endpoints(&self) -> ApiResult<Result<Vec<Endpoint>, Unavailable>> {
+    /// Các chỗ gọi được của 1 phạm vi, theo thứ tự dùng: nhà cung cấp theo `position`, key lâu chưa dùng nhất
+    /// trước.
+    async fn endpoints(
+        &self,
+        chain_id: Option<ChainId>,
+    ) -> ApiResult<Result<Vec<Endpoint>, Unavailable>> {
         let rows: Vec<EndpointRow> = sqlx::query_as(
             "SELECT p.id AS provider_id, p.kind, p.name AS provider_name, p.base_url, p.model,
                  k.id AS key_id, k.label AS key_label, k.key_enc
              FROM ai_providers p
              LEFT JOIN ai_provider_keys k ON k.provider_id = p.id AND k.enabled
-             WHERE p.enabled
+             WHERE p.enabled AND p.chain_id IS NOT DISTINCT FROM $1
              ORDER BY p.position, p.created_at, k.last_used_at NULLS FIRST, k.created_at",
         )
+        .bind(chain_id)
         .fetch_all(self.db())
         .await?;
         let mut out = Vec::new();
@@ -372,7 +377,7 @@ impl Ai {
                 None => continue,
             };
             out.push(Endpoint {
-                byok: false,
+                chain_id,
                 client: self.client(kind, &r.base_url, &r.model, key),
                 provider_id: r.provider_id,
                 provider_name: r.provider_name,
@@ -389,21 +394,26 @@ impl Ai {
     }
 
     /// Cửa duy nhất để lấy LLM. Không dùng được → `Ok(Err(lý do))`: agent không gọi LLM, việc chuyển người.
-    /// Doanh nghiệp có key riêng đang bật → chỉ dùng key đó (không theo công tắc tổng / hạn mức hệ thống).
+    /// Doanh nghiệp có nhà cung cấp riêng dùng được → chỉ dùng chúng (không theo công tắc tổng / hạn mức hệ
+    /// thống, không rơi về AI hệ thống). Có key riêng nhưng không giải mã được → `KeyUnreadable`.
     pub async fn acquire(&self, scope: UsageScope) -> ApiResult<Result<Llm, Unavailable>> {
         let s = load_settings(self.db()).await?;
-        if let Some(own) = chain_key::endpoint(self, scope.chain_id).await? {
-            return Ok(own.map(|ep| Llm {
-                endpoints: vec![ep],
-                base_prompt: s.base_prompt,
-                scope,
-                db: self.db().clone(),
-            }));
+        match self.endpoints(Some(scope.chain_id)).await? {
+            Ok(endpoints) => {
+                return Ok(Ok(Llm {
+                    endpoints,
+                    base_prompt: s.base_prompt,
+                    scope,
+                    db: self.db().clone(),
+                }));
+            }
+            Err(Unavailable::NoKey) => {}
+            Err(u) => return Ok(Err(u)),
         }
         if !s.enabled {
             return Ok(Err(Unavailable::Disabled));
         }
-        let endpoints = match self.endpoints().await? {
+        let endpoints = match self.endpoints(None).await? {
             Ok(e) => e,
             Err(u) => return Ok(Err(u)),
         };
@@ -450,7 +460,7 @@ struct Counts {
 impl Llm {
     /// Đang dùng key AI riêng của doanh nghiệp.
     pub fn is_byok(&self) -> bool {
-        self.endpoints[0].byok
+        self.endpoints[0].chain_id.is_some()
     }
 
     /// Model của nhà cung cấp chính.
@@ -510,16 +520,11 @@ impl Llm {
                 tokens_out: usage.tokens_out,
                 ..Counts::default()
             },
-            ep.byok,
+            ep.chain_id.is_some(),
         )
         .await;
         let error = result.as_ref().err().map(|e| e.to_string());
-        let r = if ep.byok {
-            chain_key::record_use(&self.db, self.scope.chain_id, error.as_deref()).await
-        } else {
-            record_endpoint_usage(&self.db, ep, usage, error.as_deref()).await
-        };
-        if let Err(e) = r {
+        if let Err(e) = record_endpoint_usage(&self.db, ep, usage, error.as_deref()).await {
             tracing::warn!(error = ?e, "không ghi được lượng dùng theo key");
         }
     }
@@ -562,10 +567,10 @@ async fn record_endpoint_usage(
     error: Option<&str>,
 ) -> sqlx::Result<()> {
     sqlx::query(concat!(
-        "INSERT INTO ai_provider_usage (provider_id, key_id, month, provider_label, key_label, calls, errors, tokens_in, tokens_out)
+        "INSERT INTO ai_provider_usage (provider_id, key_id, month, provider_label, key_label, calls, errors, tokens_in, tokens_out, chain_id)
          VALUES ($1, $2, ",
         this_month!(),
-        ", $3, $4, 1, $5, $6, $7)
+        ", $3, $4, 1, $5, $6, $7, $8)
          ON CONFLICT (provider_id, key_id, month) DO UPDATE SET
              provider_label = EXCLUDED.provider_label,
              key_label = EXCLUDED.key_label,
@@ -581,6 +586,7 @@ async fn record_endpoint_usage(
     .bind(i64::from(error.is_some()))
     .bind(usage.tokens_in.max(0))
     .bind(usage.tokens_out.max(0))
+    .bind(ep.chain_id)
     .execute(db)
     .await?;
     if let Some(key_id) = ep.key_id {
@@ -613,32 +619,32 @@ where
         .route(
             "/admin/ai/providers",
             Access::Admin,
-            get(providers::list_providers).post(providers::create_provider),
+            get(providers::list_providers).post(providers::admin_create_provider),
         )
         .route(
             "/admin/ai/providers/{provider_id}",
             Access::Admin,
-            put(providers::update_provider).delete(providers::delete_provider),
+            put(providers::admin_update_provider).delete(providers::admin_delete_provider),
         )
         .route(
             "/admin/ai/providers/{provider_id}/move",
             Access::Admin,
-            post(providers::move_provider),
+            post(providers::admin_move_provider),
         )
         .route(
             "/admin/ai/providers/{provider_id}/test",
             Access::Admin,
-            post(providers::test_provider),
+            post(providers::admin_test_provider),
         )
         .route(
             "/admin/ai/providers/{provider_id}/keys",
             Access::Admin,
-            post(providers::add_key),
+            post(providers::admin_add_key),
         )
         .route(
             "/admin/ai/providers/{provider_id}/keys/{key_id}",
             Access::Admin,
-            axum::routing::patch(providers::update_key).delete(providers::delete_key),
+            axum::routing::patch(providers::admin_update_key).delete(providers::admin_delete_key),
         )
         .route("/admin/ai/usage", Access::Admin, get(report::usage_report))
         .route(
@@ -647,16 +653,34 @@ where
             get(handlers::chain_usage),
         )
         .route(
-            "/chains/{chain_id}/ai-key",
+            "/chains/{chain_id}/ai/providers",
             Access::Chain,
-            get(chain_key::get_key)
-                .put(chain_key::save_key)
-                .delete(chain_key::delete_key),
+            get(chain_ai::list).post(chain_ai::create),
         )
         .route(
-            "/chains/{chain_id}/ai-key/test",
+            "/chains/{chain_id}/ai/providers/{provider_id}",
             Access::Chain,
-            post(chain_key::test_key),
+            put(chain_ai::update).delete(chain_ai::delete),
+        )
+        .route(
+            "/chains/{chain_id}/ai/providers/{provider_id}/move",
+            Access::Chain,
+            post(chain_ai::move_provider),
+        )
+        .route(
+            "/chains/{chain_id}/ai/providers/{provider_id}/test",
+            Access::Chain,
+            post(chain_ai::test),
+        )
+        .route(
+            "/chains/{chain_id}/ai/providers/{provider_id}/keys",
+            Access::Chain,
+            post(chain_ai::add_key),
+        )
+        .route(
+            "/chains/{chain_id}/ai/providers/{provider_id}/keys/{key_id}",
+            Access::Chain,
+            axum::routing::patch(chain_ai::update_key).delete(chain_ai::delete_key),
         )
 }
 
@@ -666,20 +690,25 @@ where
         handlers::get_settings,
         handlers::update_settings,
         providers::list_providers,
-        providers::create_provider,
-        providers::update_provider,
-        providers::delete_provider,
-        providers::move_provider,
-        providers::test_provider,
-        providers::add_key,
-        providers::update_key,
-        providers::delete_key,
+        providers::admin_create_provider,
+        providers::admin_update_provider,
+        providers::admin_delete_provider,
+        providers::admin_move_provider,
+        providers::admin_test_provider,
+        providers::admin_add_key,
+        providers::admin_update_key,
+        providers::admin_delete_key,
         report::usage_report,
         handlers::chain_usage,
-        chain_key::get_key,
-        chain_key::save_key,
-        chain_key::delete_key,
-        chain_key::test_key,
+        chain_ai::list,
+        chain_ai::create,
+        chain_ai::update,
+        chain_ai::delete,
+        chain_ai::move_provider,
+        chain_ai::test,
+        chain_ai::add_key,
+        chain_ai::update_key,
+        chain_ai::delete_key,
     ),
     tags((name = "ai", description = "AI của hệ thống, lượng dùng AI"))
 )]

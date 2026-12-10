@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useLocation, useMatchRoute, useNavigate, useParams, type LinkProps } from "@tanstack/react-router";
 import {
@@ -5,6 +6,7 @@ import {
   Bot,
   BookOpen,
   Check,
+  ChevronRight,
   ChevronsUpDown,
   Circle,
   Inbox,
@@ -18,6 +20,7 @@ import {
   ScrollText,
   Settings,
   Shield,
+  Share2,
   ShoppingCart,
   Sparkles,
   Store,
@@ -51,10 +54,15 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarProvider,
   SidebarRail,
   SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { meQuery } from "@/lib/auth";
 import { chainQuery, chainsQuery, type ChainDetail } from "@/lib/org";
 import { unreadQuery, useChainEvents } from "@/lib/threads";
@@ -69,6 +77,8 @@ type NavItem = {
   also?: LinkProps[];
   /** Số hiện ở cuối mục (vd tin chưa đọc). */
   badge?: number;
+  /** Mục mẹ: bấm để sổ xuống các mục con (không có trang riêng). */
+  children?: NavItem[];
 };
 type NavGroup = { label?: string; items: NavItem[] };
 
@@ -85,17 +95,19 @@ const PAGES = {
   posts: "/c/$chainId/posts",
 } as const;
 
+/** Menu nằm trong mục mẹ "Mạng xã hội" (ngay dưới Hộp thư nội bộ), theo thứ tự này. */
+const SOCIAL_MENUS = ["conversations", "posts"];
+
 /** Menu của app lõi: xếp vào nhóm "Quản lý", menu app nghiệp vụ vào nhóm "Kinh doanh". */
 const CORE_MENUS = new Set([
   "branches",
   "team",
   "agents",
   "knowledge",
-  "conversations",
   "channels",
-  "posts",
   "apps",
   "settings",
+  ...SOCIAL_MENUS,
 ]);
 
 const ICONS: Record<string, LucideIcon> = {
@@ -123,8 +135,12 @@ function chainNav(chain: ChainDetail, unread: number): NavGroup[] {
     };
   };
   const business = chain.menus.filter((m) => !CORE_MENUS.has(m.key)).map((m) => item(m.key, m.label));
+  const social = SOCIAL_MENUS.flatMap((key) => {
+    const m = chain.menus.find((x) => x.key === key);
+    return m ? [item(m.key, m.label)] : [];
+  });
   const core: NavItem[] = [];
-  for (const m of chain.menus.filter((m) => CORE_MENUS.has(m.key))) {
+  for (const m of chain.menus.filter((m) => CORE_MENUS.has(m.key) && !SOCIAL_MENUS.includes(m.key))) {
     // Agent + Tri thức = 1 mục "Agent" (2 tab trong trang); quyền 2 menu vẫn tách.
     if (m.key === "knowledge" || m.key === "agents") {
       if (core.some((i) => i.label === "Agent")) continue;
@@ -152,6 +168,9 @@ function chainNav(chain: ChainDetail, unread: number): NavGroup[] {
           link: { to: "/c/$chainId/inbox", params: { chainId } },
           badge: unread,
         },
+        ...(social.length
+          ? [{ label: "Mạng xã hội", icon: Share2, link: social[0]!.link, children: social } satisfies NavItem]
+          : []),
         ...business,
       ],
     },
@@ -208,12 +227,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <SidebarGroup key={i}>
               {group.label && <SidebarGroupLabel>{group.label}</SidebarGroupLabel>}
               <SidebarMenu>
-                {group.items.map((item) => (
-                  <SidebarMenuItem key={item.label}>
-                    <NavButton item={item} />
-                    <NavBadge count={item.badge} />
-                  </SidebarMenuItem>
-                ))}
+                {group.items.map((item) =>
+                  item.children ? (
+                    <NavParent key={item.label} item={item} />
+                  ) : (
+                    <SidebarMenuItem key={item.label}>
+                      <NavButton item={item} />
+                      <NavBadge count={item.badge} />
+                    </SidebarMenuItem>
+                  ),
+                )}
               </SidebarMenu>
             </SidebarGroup>
           ))}
@@ -262,11 +285,59 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-function NavButton({ item }: { item: NavItem }) {
+function useIsActive() {
   const matchRoute = useMatchRoute();
-  const isActive = [item.link, ...(item.also ?? [])].some(
-    (link) => !!matchRoute({ ...link, fuzzy: !item.exact } as Parameters<typeof matchRoute>[0]),
+  return (item: NavItem) =>
+    [item.link, ...(item.also ?? [])].some(
+      (link) => !!matchRoute({ ...link, fuzzy: !item.exact } as Parameters<typeof matchRoute>[0]),
+    );
+}
+
+/** Mục mẹ sổ xuống mục con. Tự mở khi đang ở trang con; thanh bên thu nhỏ → bấm thì mở rộng thanh bên. */
+function NavParent({ item }: { item: NavItem }) {
+  const isActive = useIsActive();
+  const { state, setOpen: setSidebarOpen } = useSidebar();
+  const childActive = (item.children ?? []).some(isActive);
+  const [open, setOpen] = useState(childActive);
+  useEffect(() => {
+    if (childActive) setOpen(true);
+  }, [childActive]);
+  return (
+    <Collapsible
+      open={open}
+      onOpenChange={(next) => {
+        if (state === "collapsed") {
+          setSidebarOpen(true);
+          setOpen(true);
+        } else setOpen(next);
+      }}
+      render={<SidebarMenuItem />}
+    >
+      <CollapsibleTrigger
+        render={<SidebarMenuButton isActive={childActive && (state === "collapsed" || !open)} tooltip={item.label} />}
+      >
+        <item.icon />
+        <span>{item.label}</span>
+        <ChevronRight className={`ml-auto transition-transform ${open ? "rotate-90" : ""}`} />
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <SidebarMenuSub>
+          {item.children!.map((child) => (
+            <SidebarMenuSubItem key={child.label}>
+              <SidebarMenuSubButton render={<Link {...child.link} />} isActive={isActive(child)}>
+                <child.icon />
+                <span>{child.label}</span>
+              </SidebarMenuSubButton>
+            </SidebarMenuSubItem>
+          ))}
+        </SidebarMenuSub>
+      </CollapsibleContent>
+    </Collapsible>
   );
+}
+
+function NavButton({ item }: { item: NavItem }) {
+  const isActive = useIsActive()(item);
   return (
     <SidebarMenuButton render={<Link {...item.link} />} isActive={isActive} tooltip={item.label}>
       <item.icon />

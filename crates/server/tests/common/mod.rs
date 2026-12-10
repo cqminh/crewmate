@@ -130,6 +130,23 @@ impl Browser {
         }
     }
 
+    /// Mở luồng (SSE) bằng phiên hiện tại: trả response chưa đọc thân, để test đọc dần từng khung.
+    pub async fn open_stream(&self, path: &str) -> axum::response::Response {
+        let mut req = Request::builder()
+            .method(Method::GET)
+            .uri(path)
+            .header(header::HOST, HOST)
+            .header(header::USER_AGENT, "test-browser");
+        if let Some(c) = &self.cookie {
+            req = req.header(header::COOKIE, c);
+        }
+        self.app
+            .clone()
+            .oneshot(req.body(Body::empty()).unwrap())
+            .await
+            .unwrap()
+    }
+
     pub async fn get(&mut self, path: &str) -> Res {
         self.call(Method::GET, path, None).await
     }

@@ -20,6 +20,7 @@ use crewmate_kernel::{
 };
 use crewmate_knowledge::DocId;
 use crewmate_org::{DayHours, member_grants};
+use crewmate_threads::{SystemThread, ThreadKind, ThreadPriority};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::{PgExecutor, Postgres, Transaction, types::Json};
@@ -215,8 +216,23 @@ pub async fn run(
     };
     let elapsed_ms = started.elapsed().as_millis().min(i32::MAX as u128) as i64;
     let id = save(db, chain_id, agent_id, &input, &mode, &record, elapsed_ms).await?;
-    if !mode.is_test() && matches!(record.outcome, Outcome::Sent | Outcome::Draft) {
-        notify_limit(db, chain_id, &row).await?;
+    if !mode.is_test() {
+        match record.outcome {
+            Outcome::Sent | Outcome::Draft => notify_limit(agents, chain_id, &row).await?,
+            Outcome::Handoff => {
+                handoff_task(
+                    agents,
+                    chain_id,
+                    &row,
+                    &input,
+                    &mode,
+                    id,
+                    record.reason.as_deref(),
+                )
+                .await?
+            }
+            _ => {}
+        }
     }
     Ok(RunView {
         id,
@@ -589,7 +605,8 @@ async fn save<'e>(
 
 /// Lượt vừa rồi chạm hạn mức ngày / tháng → ghi nhật ký `agent.limit_reached` (báo người phụ trách
 /// qua Hộp thư nội bộ khi có). Các lượt sau bị bỏ qua, việc ở lại cho người.
-async fn notify_limit(db: &sqlx::PgPool, chain_id: ChainId, row: &AgentRow) -> sqlx::Result<()> {
+async fn notify_limit(agents: &Agents, chain_id: ChainId, row: &AgentRow) -> ApiResult<()> {
+    let db = agents.db();
     let hit = |limit: Option<i32>, used: i64| limit.is_some_and(|l| used + 1 == l as i64);
     let period = if hit(row.daily_limit, row.replies_today) {
         Some(("day", row.daily_limit))
@@ -612,7 +629,73 @@ async fn notify_limit(db: &sqlx::PgPool, chain_id: ChainId, row: &AgentRow) -> s
                 })),
         )
         .await?;
+        let label = if period == "day" {
+            "hôm nay"
+        } else {
+            "tháng này"
+        };
+        let mut tx = db.begin().await?;
+        let created = crewmate_threads::post(
+            &mut tx,
+            chain_id,
+            SystemThread {
+                kind: ThreadKind::Alert,
+                subject: format!("Agent {} đã hết hạn mức {label}", row.display_name),
+                body: format!(
+                    "Agent {} đã trả lời đủ {} lượt {label}. Từ giờ agent không nhận việc mới; \
+                     việc mới chờ người xử lý. Muốn agent làm tiếp thì tăng hạn mức trong trang agent.",
+                    row.display_name,
+                    limit.unwrap_or_default(),
+                ),
+                priority: ThreadPriority::High,
+                author: None,
+                assignee: row.supervisor_id,
+                reference: Some(("agent", row.member_id.to_string())),
+            },
+        )
+        .await?;
+        tx.commit().await?;
+        agents.threads().announce(chain_id, &created);
     }
+    Ok(())
+}
+
+/// Lượt thật agent chuyển người → *Việc được giao* cho người phụ trách (không có → chủ doanh nghiệp),
+/// kèm lý do + tin khách + liên kết tới lượt chạy.
+async fn handoff_task(
+    agents: &Agents,
+    chain_id: ChainId,
+    row: &AgentRow,
+    input: &TestRunInput,
+    mode: &Mode,
+    run_id: RunId,
+    reason: Option<&str>,
+) -> ApiResult<()> {
+    let reason = reason.unwrap_or("Agent cần người xử lý.");
+    let source = match mode {
+        Mode::Live { source_key } => source_key.as_str(),
+        Mode::Test { .. } => return Ok(()),
+    };
+    let mut tx = agents.db().begin().await?;
+    let created = crewmate_threads::post(
+        &mut tx,
+        chain_id,
+        SystemThread {
+            kind: ThreadKind::Task,
+            subject: format!("{}: {}", row.display_name, reason),
+            body: format!(
+                "Em chuyển việc này cho anh/chị.\nLý do: {reason}\nNguồn: {source}\nTin khách: {}",
+                input.message
+            ),
+            priority: ThreadPriority::Normal,
+            author: Some(row.member_id),
+            assignee: row.supervisor_id,
+            reference: Some(("agent_run", run_id.to_string())),
+        },
+    )
+    .await?;
+    tx.commit().await?;
+    agents.threads().announce(chain_id, &created);
     Ok(())
 }
 

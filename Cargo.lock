@@ -358,6 +358,7 @@ dependencies = [
  "crewmate-kernel",
  "crewmate-knowledge",
  "crewmate-org",
+ "crewmate-threads",
  "serde",
  "serde_json",
  "sqlx",
@@ -511,6 +512,7 @@ dependencies = [
  "crewmate-kernel",
  "crewmate-knowledge",
  "crewmate-org",
+ "crewmate-threads",
  "http-body-util",
  "serde",
  "serde_json",
@@ -521,6 +523,25 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "utoipa",
+]
+
+[[package]]
+name = "crewmate-threads"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "crewmate-identity",
+ "crewmate-kernel",
+ "crewmate-org",
+ "futures-util",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tokio-stream",
+ "utoipa",
+ "uuid",
 ]
 
 [[package]]
@@ -2163,6 +2184,7 @@ dependencies = [
  "futures-core",
  "pin-project-lite",
  "tokio",
+ "tokio-util",
 ]
 
 [[package]]

@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useLocation, useMatchRoute, useNavigate, useParams, type LinkProps } from "@tanstack/react-router";
 import {
+  Bell,
   Bot,
   BookOpen,
   Check,
   ChevronsUpDown,
   Circle,
+  Inbox,
   LayoutDashboard,
   LayoutGrid,
   LogOut,
@@ -43,6 +45,7 @@ import {
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
@@ -51,6 +54,8 @@ import {
 } from "@/components/ui/sidebar";
 import { meQuery } from "@/lib/auth";
 import { chainQuery, chainsQuery, type ChainDetail } from "@/lib/org";
+import { unreadQuery, useChainEvents } from "@/lib/threads";
+import { ButtonLink } from "@/components/button-link";
 
 type NavItem = {
   label: string;
@@ -59,6 +64,8 @@ type NavItem = {
   exact?: boolean;
   /** Trang khác cũng tính là mục này đang mở (vd Tri thức nằm trong mục Agent). */
   also?: LinkProps[];
+  /** Số hiện ở cuối mục (vd tin chưa đọc). */
+  badge?: number;
 };
 type NavGroup = { label?: string; items: NavItem[] };
 
@@ -86,7 +93,7 @@ const ICONS: Record<string, LucideIcon> = {
   orders: ShoppingCart,
 };
 
-function chainNav(chain: ChainDetail): NavGroup[] {
+function chainNav(chain: ChainDetail, unread: number): NavGroup[] {
   const chainId = chain.id;
   const item = (key: string, label: string): NavItem => {
     const page = PAGES[key as keyof typeof PAGES];
@@ -117,6 +124,12 @@ function chainNav(chain: ChainDetail): NavGroup[] {
     {
       items: [
         { label: "Tổng quan", icon: LayoutDashboard, link: { to: "/c/$chainId", params: { chainId } }, exact: true },
+        {
+          label: "Hộp thư nội bộ",
+          icon: Inbox,
+          link: { to: "/c/$chainId/inbox", params: { chainId } },
+          badge: unread,
+        },
         ...business,
       ],
     },
@@ -151,8 +164,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { pathname } = useLocation();
   const chain = useQuery({ ...chainQuery(chainId ?? ""), enabled: !!chainId });
   const inAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
+  const activeChain = chainId && !inAdmin && chain.data ? chainId : undefined;
+  useChainEvents(activeChain);
+  const unread = useQuery({ ...unreadQuery(activeChain ?? ""), enabled: !!activeChain });
+  const unreadCount = unread.data?.count ?? 0;
 
-  const nav = inAdmin ? ADMIN_NAV : chainId && chain.data ? chainNav(chain.data) : HOME_NAV;
+  const nav = inAdmin ? ADMIN_NAV : chainId && chain.data ? chainNav(chain.data, unreadCount) : HOME_NAV;
 
   return (
     <SidebarProvider>
@@ -172,6 +189,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {group.items.map((item) => (
                   <SidebarMenuItem key={item.label}>
                     <NavButton item={item} />
+                    <NavBadge count={item.badge} />
                   </SidebarMenuItem>
                 ))}
               </SidebarMenu>
@@ -198,6 +216,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               Đang khoá
             </Badge>
           )}
+          {activeChain && (
+            <ButtonLink
+              to="/c/$chainId/inbox"
+              params={{ chainId: activeChain }}
+              variant="ghost"
+              size="icon"
+              className="relative ml-auto"
+              aria-label={unreadCount > 0 ? `Hộp thư nội bộ: ${unreadCount} chưa đọc` : "Hộp thư nội bộ"}
+            >
+              <Bell />
+              {unreadCount > 0 && (
+                <span className="absolute top-1 right-1 grid min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] leading-4 font-medium text-white">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
+            </ButtonLink>
+          )}
         </header>
         <div className="mx-auto w-full max-w-6xl flex-1 p-4 md:p-6">{children}</div>
       </SidebarInset>
@@ -216,6 +251,11 @@ function NavButton({ item }: { item: NavItem }) {
       <span>{item.label}</span>
     </SidebarMenuButton>
   );
+}
+
+function NavBadge({ count }: { count?: number }) {
+  if (!count) return null;
+  return <SidebarMenuBadge>{count > 99 ? "99+" : count}</SidebarMenuBadge>;
 }
 
 function ChainSwitcher({ current }: { current?: ChainDetail }) {

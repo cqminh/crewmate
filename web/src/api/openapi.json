@@ -3278,6 +3278,48 @@
         }
       }
     },
+    "/api/chains/{chain_id}/events": {
+      "get": {
+        "tags": [
+          "threads"
+        ],
+        "summary": "Tín hiệu thời gian thực (SSE). Sự kiện `threads` (data = id luồng) khi Hộp thư nội bộ đổi.",
+        "operationId": "stream",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "text/event-stream"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/chains/{chain_id}/invitations": {
       "get": {
         "tags": [
@@ -4838,6 +4880,600 @@
         }
       }
     },
+    "/api/chains/{chain_id}/threads": {
+      "get": {
+        "tags": [
+          "threads"
+        ],
+        "summary": "Luồng của tôi, mới có tin nhất trước.",
+        "operationId": "list_threads",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Mặc định: đang mở.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ThreadStatus"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Trang sau: `last_message_at` của luồng cuối trang trước.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ThreadSummary"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "threads"
+        ],
+        "summary": "Gửi tin nhắn mới / giao việc cho người.",
+        "operationId": "create_thread",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewThreadInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/threads/recipients": {
+      "get": {
+        "tags": [
+          "threads"
+        ],
+        "summary": "Người nhắn / giao việc được: mọi người (không phải agent) đang hoạt động trong doanh nghiệp.",
+        "operationId": "recipients",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Participant"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/threads/unread": {
+      "get": {
+        "tags": [
+          "threads"
+        ],
+        "summary": "Số luồng có tin chưa đọc (cho chuông / thanh bên).",
+        "operationId": "unread_count",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadCount"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/threads/{thread_id}": {
+      "get": {
+        "tags": [
+          "threads"
+        ],
+        "summary": "Mở 1 luồng (không tự đánh dấu đã đọc — web gọi `…/read`).",
+        "operationId": "get_thread",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThreadId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/threads/{thread_id}/assign": {
+      "post": {
+        "tags": [
+          "threads"
+        ],
+        "summary": "Chuyển việc / cảnh báo cho người khác (người mới được thêm vào luồng).",
+        "operationId": "assign",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThreadId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/threads/{thread_id}/done": {
+      "post": {
+        "tags": [
+          "threads"
+        ],
+        "summary": "Đánh dấu xong (người tham gia nào cũng làm được).",
+        "operationId": "mark_done",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThreadId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/threads/{thread_id}/messages": {
+      "post": {
+        "tags": [
+          "threads"
+        ],
+        "summary": "Trả lời trong luồng.",
+        "operationId": "reply",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThreadId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/threads/{thread_id}/read": {
+      "post": {
+        "tags": [
+          "threads"
+        ],
+        "summary": "Đánh dấu đã đọc tới giờ.",
+        "operationId": "mark_read",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThreadId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/threads/{thread_id}/reopen": {
+      "post": {
+        "tags": [
+          "threads"
+        ],
+        "summary": "Mở lại luồng đã xong.",
+        "operationId": "reopen",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThreadId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/chains/{chain_id}/usage": {
       "get": {
         "tags": [
@@ -6376,6 +7012,17 @@
           }
         }
       },
+      "AssignInput": {
+        "type": "object",
+        "required": [
+          "member_id"
+        ],
+        "properties": {
+          "member_id": {
+            "$ref": "#/components/schemas/MemberId"
+          }
+        }
+      },
       "Autonomy": {
         "type": "string",
         "description": "Mức tự chủ của agent. Thứ tự: `Off` < `Draft` < `Auto`.",
@@ -7265,6 +7912,25 @@
           }
         }
       },
+      "LastMessage": {
+        "type": "object",
+        "required": [
+          "preview"
+        ],
+        "properties": {
+          "author_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Tên người viết; trống = hệ thống."
+          },
+          "preview": {
+            "type": "string",
+            "description": "Vài dòng đầu."
+          }
+        }
+      },
       "Level": {
         "type": "string",
         "description": "Mức quyền trên 1 menu. Không có quyền = không thấy menu.",
@@ -7429,6 +8095,18 @@
           }
         }
       },
+      "MessageId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "1 tin trong luồng."
+      },
+      "MessageKind": {
+        "type": "string",
+        "enum": [
+          "text",
+          "event"
+        ]
+      },
       "MessageResponse": {
         "type": "object",
         "required": [
@@ -7437,6 +8115,41 @@
         "properties": {
           "message": {
             "type": "string"
+          }
+        }
+      },
+      "MessageView": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "body",
+          "created_at"
+        ],
+        "properties": {
+          "author": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Participant",
+                "description": "Trống = hệ thống."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "$ref": "#/components/schemas/MessageId"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MessageKind"
           }
         }
       },
@@ -7500,6 +8213,54 @@
           }
         }
       },
+      "NewThreadInput": {
+        "type": "object",
+        "required": [
+          "kind",
+          "subject",
+          "body"
+        ],
+        "properties": {
+          "assignee_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MemberId",
+                "description": "Việc được giao: người nhận việc."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ThreadKind",
+            "description": "`message` hoặc `task` (cảnh báo chỉ hệ thống tạo)."
+          },
+          "member_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberId"
+            },
+            "description": "Tin nhắn: người nhận (người đang hoạt động trong doanh nghiệp)."
+          },
+          "priority": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ThreadPriority"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subject": {
+            "type": "string"
+          }
+        }
+      },
       "Niche": {
         "type": "object",
         "description": "Ngách = cấu hình: app cài sẵn (+ agent mẫu, dữ liệu mẫu khi có). Nằm trong code, không trong DB.",
@@ -7560,6 +8321,27 @@
           "total": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "Participant": {
+        "type": "object",
+        "description": "Thành viên xuất hiện trong luồng (người hoặc agent).",
+        "required": [
+          "id",
+          "display_name",
+          "kind"
+        ],
+        "properties": {
+          "display_name": {
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/MemberId"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`human` / `agent`."
           }
         }
       },
@@ -7641,6 +8423,17 @@
           },
           "password": {
             "$ref": "#/components/schemas/SecretString"
+          }
+        }
+      },
+      "ReplyInput": {
+        "type": "object",
+        "required": [
+          "body"
+        ],
+        "properties": {
+          "body": {
+            "type": "string"
           }
         }
       },
@@ -8096,6 +8889,165 @@
           }
         }
       },
+      "ThreadDetail": {
+        "type": "object",
+        "required": [
+          "thread",
+          "messages"
+        ],
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MessageView"
+            },
+            "description": "Cũ → mới (tối đa 300 tin gần nhất)."
+          },
+          "thread": {
+            "$ref": "#/components/schemas/ThreadSummary"
+          }
+        }
+      },
+      "ThreadId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "Luồng trong Hộp thư nội bộ."
+      },
+      "ThreadKind": {
+        "type": "string",
+        "enum": [
+          "message",
+          "task",
+          "alert"
+        ]
+      },
+      "ThreadPriority": {
+        "type": "string",
+        "enum": [
+          "normal",
+          "high",
+          "urgent"
+        ]
+      },
+      "ThreadRef": {
+        "type": "object",
+        "required": [
+          "type",
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "ThreadStatus": {
+        "type": "string",
+        "enum": [
+          "open",
+          "done"
+        ]
+      },
+      "ThreadSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "subject",
+          "priority",
+          "status",
+          "participants",
+          "last_message_at",
+          "unread",
+          "created_at"
+        ],
+        "properties": {
+          "assignee": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Participant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Participant",
+                "description": "Người / agent tạo; trống = hệ thống."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "done_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ThreadId"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ThreadKind"
+          },
+          "last_message": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LastMessage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_message_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "participants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Participant"
+            }
+          },
+          "priority": {
+            "$ref": "#/components/schemas/ThreadPriority"
+          },
+          "reference": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ThreadRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/ThreadStatus"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "unread": {
+            "type": "boolean",
+            "description": "Có tin mới (của người khác) từ lần đọc trước."
+          }
+        }
+      },
       "ToolView": {
         "type": "object",
         "description": "Công cụ trong 1 mẫu agent.",
@@ -8161,6 +9113,18 @@
           "customer",
           "agent"
         ]
+      },
+      "UnreadCount": {
+        "type": "object",
+        "required": [
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       },
       "UpdateChainInput": {
         "type": "object",
@@ -8385,6 +9349,10 @@
     {
       "name": "agents",
       "description": "Agent: mẫu, tạo, quản lý, chạy thử, nhật ký"
+    },
+    {
+      "name": "threads",
+      "description": "Hộp thư nội bộ: tin nhắn, việc được giao, cảnh báo"
     },
     {
       "name": "admin",

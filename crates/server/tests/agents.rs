@@ -881,6 +881,15 @@ async fn live_runs_respect_status_schedule_limits_and_lock(pool: PgPool) {
             .await
             .contains(&"agent.limit_reached".to_owned())
     );
+    // … và cảnh báo trong Hộp thư nội bộ của chủ (agent chưa có người phụ trách).
+    let alerts = owner
+        .get(&format!("/api/chains/{chain}/threads"))
+        .await
+        .body;
+    assert_eq!(alerts[0]["kind"], "alert");
+    assert_eq!(alerts[0]["subject"], "Agent Lan đã hết hạn mức hôm nay");
+    assert_eq!(alerts[0]["priority"], "high");
+    assert_eq!(alerts[0]["created_by"], Value::Null);
     let r = live("3").await;
     assert_eq!(r.outcome, Outcome::Skipped);
     assert_eq!(r.reason.as_deref(), Some("Agent đã hết hạn mức hôm nay."));
@@ -1157,4 +1166,68 @@ async fn branch_info_reads_branches_in_scope(pool: PgPool) {
         .post(&ag(&chain, &format!("{id}/test")), ask("địa chỉ?"))
         .await;
     assert_eq!(tool_result(&r.body)["branches"], json!([]));
+}
+
+#[sqlx::test(migrations = false)]
+async fn live_handoff_creates_task_for_people(pool: PgPool) {
+    let T {
+        mut owner,
+        chain,
+        fake,
+        st,
+        ..
+    } = setup(&pool).await;
+    let agent = create(&mut owner, &chain, "core.chat", &[("knowledge", "view")]).await;
+    let id = agent["id"].as_str().unwrap().to_owned();
+    let mut s = settings("Lan");
+    s["autonomy"] = json!("auto");
+    owner.patch(&ag(&chain, &id), s).await;
+    owner
+        .post(&ag(&chain, &format!("{id}/enable")), json!({}))
+        .await;
+
+    // Chạy thử chuyển người → không tạo việc (Chạy thử không để lại dữ liệu).
+    fake.push(call("handoff", json!({ "reason": "Khách muốn gặp chủ" })));
+    owner
+        .post(&ag(&chain, &format!("{id}/test")), ask("cho gặp chủ"))
+        .await;
+    assert_eq!(
+        owner
+            .get(&format!("/api/chains/{chain}/threads"))
+            .await
+            .body,
+        json!([])
+    );
+
+    // Lượt thật → việc được giao cho chủ (agent chưa có người phụ trách), có liên kết tới lượt chạy.
+    fake.push(call("handoff", json!({ "reason": "Khách muốn gặp chủ" })));
+    let run = run_live(
+        &st.agents,
+        &st.ai,
+        chain_id(&chain),
+        member_id(&id),
+        "page:1",
+        input("cho em gặp chủ shop"),
+    )
+    .await
+    .unwrap();
+    assert_eq!(run.outcome, Outcome::Handoff);
+    let list = owner
+        .get(&format!("/api/chains/{chain}/threads"))
+        .await
+        .body;
+    let task = &list[0];
+    assert_eq!(task["kind"], "task");
+    assert_eq!(task["subject"], "Lan: Khách muốn gặp chủ");
+    assert_eq!(task["created_by"]["display_name"], "Lan");
+    assert_eq!(task["created_by"]["kind"], "agent");
+    assert_eq!(task["unread"], true);
+    assert_eq!(task["reference"]["type"], "agent_run");
+    assert_eq!(task["reference"]["id"], run.id.to_string());
+    assert!(
+        task["last_message"]["preview"]
+            .as_str()
+            .unwrap()
+            .contains("cho em gặp chủ shop")
+    );
 }

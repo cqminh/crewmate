@@ -14,6 +14,7 @@ crewmate-identity.workspace = true
 crewmate-kernel.workspace = true
 crewmate-knowledge.workspace = true
 crewmate-org.workspace = true
+crewmate-threads.workspace = true
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres", "uuid", "chrono", "json", "migrate", "macros"] }

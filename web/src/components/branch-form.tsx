@@ -68,7 +68,7 @@ export function OpeningHoursEditor(props: { value: DayHours[]; onChange: (v: Day
           <Input
             type="time"
             aria-label={`Giờ mở ${WEEKDAYS[i]}`}
-            className="w-28"
+            className="w-32"
             disabled={d.closed}
             required={!d.closed}
             value={d.open}
@@ -78,7 +78,7 @@ export function OpeningHoursEditor(props: { value: DayHours[]; onChange: (v: Day
           <Input
             type="time"
             aria-label={`Giờ đóng ${WEEKDAYS[i]}`}
-            className="w-28"
+            className="w-32"
             disabled={d.closed}
             required={!d.closed}
             value={d.close}

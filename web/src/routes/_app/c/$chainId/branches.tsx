@@ -202,9 +202,9 @@ function BranchDialog(props: { chainId: string; editing: Editing; onDone: () => 
 
   return (
     <Dialog open onOpenChange={(open) => !open && props.onCancel()}>
-      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
         <form
-          className="grid gap-4 sm:grid-cols-2"
+          className="grid gap-4"
           onSubmit={(e) => {
             e.preventDefault();
             save.mutate();

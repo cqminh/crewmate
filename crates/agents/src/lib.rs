@@ -204,11 +204,21 @@ pub struct Agents(Arc<Inner>);
 struct Inner {
     db: PgPool,
     catalog: Arc<Catalog>,
+    /// Hộp thư nội bộ: agent chuyển việc cho người / báo hết hạn mức.
+    threads: crewmate_threads::Threads,
 }
 
 impl Agents {
-    pub fn new(db: PgPool, catalog: Arc<Catalog>) -> Self {
-        Self(Arc::new(Inner { db, catalog }))
+    pub fn new(db: PgPool, catalog: Arc<Catalog>, threads: crewmate_threads::Threads) -> Self {
+        Self(Arc::new(Inner {
+            db,
+            catalog,
+            threads,
+        }))
+    }
+
+    pub fn threads(&self) -> &crewmate_threads::Threads {
+        &self.0.threads
     }
 
     pub fn db(&self) -> &PgPool {

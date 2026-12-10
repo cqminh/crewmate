@@ -14,9 +14,12 @@ use crewmate_agents::Agents;
 use crewmate_ai::Ai;
 use crewmate_apps::Catalog;
 use crewmate_identity::{Access, ApiRouter, Identity, RouteInfo, resolve_principal};
-use crewmate_kernel::{ApiError, ApiResult, Config, db, error::ErrorBody, http::ClientInfo};
+use crewmate_kernel::{
+    ApiError, ApiResult, Config, db, error::ErrorBody, events::Bus, http::ClientInfo,
+};
 use crewmate_knowledge::Knowledge;
 use crewmate_org::{Org, resolve_chain};
+use crewmate_threads::Threads;
 use serde::Serialize;
 use sqlx::{PgPool, migrate::Migrator};
 use tower_http::{
@@ -42,6 +45,7 @@ pub struct AppState {
     pub knowledge: Knowledge,
     pub ai: Ai,
     pub agents: Agents,
+    pub threads: Threads,
 }
 
 /// Mọi app + ngách của hệ thống. Thêm app = 1 dòng ở đây. Danh mục sai (thiếu app phụ thuộc,
@@ -78,6 +82,7 @@ impl AppState {
     /// Như [`new`](Self::new) với danh mục app khác (test thêm app giả).
     pub fn with_catalog(db: PgPool, config: Config, identity: Identity, catalog: Catalog) -> Self {
         let catalog = Arc::new(catalog);
+        let threads = Threads::new(db.clone(), Bus::new());
         Self {
             org: Org::new(
                 db.clone(),
@@ -85,7 +90,8 @@ impl AppState {
                 identity.app_url().map(str::to_owned),
                 catalog.clone(),
             ),
-            agents: Agents::new(db.clone(), catalog),
+            agents: Agents::new(db.clone(), catalog, threads.clone()),
+            threads,
             knowledge: Knowledge::new(db.clone()),
             ai: Ai::new(db.clone(), &config),
             db,
@@ -119,6 +125,12 @@ impl FromRef<AppState> for Agents {
     }
 }
 
+impl FromRef<AppState> for Threads {
+    fn from_ref(state: &AppState) -> Self {
+        state.threads.clone()
+    }
+}
+
 impl FromRef<AppState> for Org {
     fn from_ref(state: &AppState) -> Self {
         state.org.clone()
@@ -126,7 +138,7 @@ impl FromRef<AppState> for Org {
 }
 
 /// Migration của mọi crate, theo thứ tự phụ thuộc.
-pub fn migrators() -> [&'static Migrator; 7] {
+pub fn migrators() -> [&'static Migrator; 8] {
     [
         &db::MIGRATOR,
         &crewmate_audit::MIGRATOR,
@@ -134,6 +146,7 @@ pub fn migrators() -> [&'static Migrator; 7] {
         &crewmate_org::MIGRATOR,
         &crewmate_knowledge::MIGRATOR,
         &crewmate_ai::MIGRATOR,
+        &crewmate_threads::MIGRATOR,
         &crewmate_agents::MIGRATOR,
     ]
 }
@@ -157,6 +170,7 @@ pub fn openapi() -> utoipa::openapi::OpenApi {
         .merge_from(crewmate_knowledge::ApiDoc::openapi())
         .merge_from(crewmate_ai::ApiDoc::openapi())
         .merge_from(crewmate_agents::ApiDoc::openapi())
+        .merge_from(crewmate_threads::ApiDoc::openapi())
         .merge_from(crewmate_admin::ApiDoc::openapi())
 }
 
@@ -180,6 +194,7 @@ fn api_routes() -> ApiRouter<AppState> {
         .merge(crewmate_knowledge::routes())
         .merge(crewmate_ai::routes())
         .merge(crewmate_agents::routes())
+        .merge(crewmate_threads::routes())
         .merge(crewmate_admin::routes())
 }
 

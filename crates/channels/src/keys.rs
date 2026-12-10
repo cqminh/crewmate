@@ -162,6 +162,10 @@ pub async fn add_key(
     .await?;
     tx.commit().await?;
     ensure_webhook(&ch, ctx.chain_id, id).await?;
+    // Trang đã nối sẵn trong workspace Zernio của key → hiện luôn là kênh của doanh nghiệp.
+    if let Err(e) = crate::existing::import_key(&ch, ctx.chain_id, id).await {
+        tracing::warn!("nạp trang có sẵn trên Zernio lỗi: {e:?}");
+    }
     Ok(Json(page_of(&ch, &ctx).await?))
 }
 

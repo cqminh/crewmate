@@ -36,6 +36,8 @@ const PUBLIC: &str = "https://crewmate.test";
 #[derive(Default)]
 struct Workspace {
     profiles: Vec<Value>,
+    /// Gói Free cũ: tạo quá số profile này → 402.
+    max_profiles: Option<usize>,
     accounts: Vec<Value>,
     webhooks: Vec<Value>,
 }
@@ -47,7 +49,8 @@ struct Fake {
     /// Số tài khoản tối đa mỗi workspace (gói miễn phí).
     free: usize,
     /// redirect_url của lần xin link cấp quyền gần nhất + key đã dùng.
-    last_connect: Option<(String, String)>,
+    /// redirect_url, key, profileId.
+    last_connect: Option<(String, String, String)>,
     next: usize,
 }
 
@@ -125,14 +128,20 @@ async fn profiles(
         return denied();
     };
     if method == Method::GET {
-        let ext = q.get("externalId").cloned().unwrap_or_default();
+        let ext = q.get("externalId");
         let list: Vec<Value> = w
             .profiles
             .iter()
-            .filter(|p| p["externalId"] == ext.as_str())
+            .filter(|p| ext.is_none_or(|e| p["externalId"] == e.as_str()))
             .cloned()
             .collect();
         return ok(json!({ "profiles": list }));
+    }
+    if w.max_profiles.is_some_and(|m| w.profiles.len() >= m) {
+        return (
+            StatusCode::PAYMENT_REQUIRED,
+            Json(json!({ "error": "Profile limit reached for your plan" })),
+        );
     }
     let mut p = body.unwrap().0;
     p["_id"] = json!(format!("prof{n}"));
@@ -158,7 +167,7 @@ async fn connect(
             Json(json!({ "code": "PAYMENT_REQUIRED", "error": "free tier" })),
         );
     }
-    f.last_connect = Some((q["redirect_url"].clone(), key));
+    f.last_connect = Some((q["redirect_url"].clone(), key, q["profileId"].clone()));
     ok(
         json!({ "authUrl": format!("https://zernio.fake/oauth/{platform}?profile={}", q["profileId"]) }),
     )
@@ -213,7 +222,18 @@ async fn fake_zernio() -> (String, Shared) {
         ..Default::default()
     };
     fake.workspaces.insert(KEY_1.into(), Workspace::default());
-    fake.workspaces.insert(KEY_2.into(), Workspace::default());
+    // Key 2: tài khoản Zernio gói Free cũ, đã đủ 2 profile (có profile mặc định) → không tạo thêm được.
+    fake.workspaces.insert(
+        KEY_2.into(),
+        Workspace {
+            profiles: vec![
+                json!({ "_id": "prof_cu", "name": "Shop cũ", "isDefault": false }),
+                json!({ "_id": "prof_default", "name": "Default", "isDefault": true }),
+            ],
+            max_profiles: Some(2),
+            ..Workspace::default()
+        },
+    );
     let shared: Shared = Arc::new(Mutex::new(fake));
     let app = Router::new()
         .route(
@@ -240,12 +260,8 @@ impl Fake {
         page_id: &str,
         name: &str,
     ) -> (String, String) {
-        let (redirect, key) = self.last_connect.clone().expect("chưa xin link cấp quyền");
+        let (redirect, key, profile) = self.last_connect.clone().expect("chưa xin link cấp quyền");
         let w = self.workspaces.get_mut(&key).unwrap();
-        let profile = w.profiles.last().unwrap()["_id"]
-            .as_str()
-            .unwrap()
-            .to_owned();
         w.accounts.retain(|a| a["_id"] != account_id);
         w.accounts.push(json!({
             "_id": account_id, "platform": platform, "profileId": { "_id": profile },
@@ -459,10 +475,21 @@ async fn connect_picks_key_with_room_and_saves_page(pool: PgPool) {
     assert_eq!(r.status, StatusCode::CONFLICT);
     assert_eq!(r.code(), "no_capacity");
 
-    // Thêm key 2 → kết nối tiếp tự dùng key 2.
+    // Thêm key 2 → kết nối tiếp tự dùng key 2. Key 2 không tạo thêm profile được (gói Free cũ)
+    // → dùng profile mặc định có sẵn, không coi là hết chỗ.
     add_key(&mut t.owner, &t.chain, "Zernio 2", KEY_2).await;
-    let (_, key) = connect_page(&mut t, "tiktok", "acc3", "tt3", "hoahongspa").await;
+    let (back, key) = connect_page(&mut t, "tiktok", "acc3", "tt3", "hoahongspa").await;
+    assert_eq!(back, format!("/c/{}/channels?connected=tiktok", t.chain));
     assert_eq!(key, KEY_2);
+    assert_eq!(t.zernio.lock().unwrap().workspaces[KEY_2].profiles.len(), 2);
+    let (profile, full): (Option<String>, bool) = sqlx::query_as(
+        "SELECT profile_id, full_at IS NOT NULL FROM zernio_keys WHERE name = 'Zernio 2'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(profile.as_deref(), Some("prof_default"));
+    assert!(!full);
 
     let r = t.owner.get(&url(&t.chain, "channels")).await;
     let fb = &platform(&r.body, "facebook")["channels"][0];
@@ -615,6 +642,153 @@ async fn page_belongs_to_one_business(pool: PgPool) {
         .delete(&url(&chain2, &format!("channels/{fb1}")))
         .await;
     assert_eq!(r.status, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrations = false)]
+async fn existing_zernio_accounts_load_with_key(pool: PgPool) {
+    let mut t = setup(&pool).await;
+    // Workspace của key 1 đã có trang nối từ trước (ứng dụng khác, profile khác), chiếm đủ 2 chỗ.
+    {
+        let mut z = t.zernio.lock().unwrap();
+        let w = z.workspaces.get_mut(KEY_1).unwrap();
+        w.profiles
+            .push(json!({ "_id": "prof_khac", "name": "Ứng dụng khác", "externalId": "x" }));
+        w.accounts = vec![
+            json!({ "_id": "fs1", "platform": "facebook", "profileId": { "_id": "prof_khac" },
+                    "displayName": "Tiệm hoa Mặt trời", "platformUserId": "u1:page:p_mt",
+                    "metadata": { "selectedPageId": "p_mt" }, "isActive": true }),
+            json!({ "_id": "pin1", "platform": "pinterest", "profileId": { "_id": "prof_khac" },
+                    "displayName": "Bảng ghim", "isActive": true }),
+            json!({ "_id": "fs_off", "platform": "facebook", "profileId": { "_id": "prof_khac" },
+                    "displayName": "Trang mất quyền", "pageId": "p_off", "isActive": false }),
+        ];
+    }
+
+    // Thêm key → trang có sẵn hiện luôn là kênh đã kết nối (bỏ nền tảng chưa hỗ trợ + tài khoản mất kết nối).
+    let r = add_key(&mut t.owner, &t.chain, "Zernio 1", KEY_1).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let fb = platform(&r.body, "facebook")["channels"]
+        .as_array()
+        .unwrap();
+    assert_eq!(fb.len(), 1, "{fb:?}");
+    assert_eq!(fb[0]["name"], "Tiệm hoa Mặt trời");
+    assert_eq!(fb[0]["status"], "connected");
+    assert_eq!(r.body["keys"][0]["channel_count"], 1);
+    let page_ref: String = sqlx::query_scalar("SELECT platform_ref FROM channels")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(page_ref, "p_mt");
+    let r = t
+        .owner
+        .get(&url(&t.chain, "channels/zernio-accounts"))
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert!(r.body["accounts"].as_array().unwrap().is_empty());
+    let key_id = t.owner.get(&url(&t.chain, "channels")).await.body["keys"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    // Trang nối thẳng trên Zernio sau khi đã thêm key → thấy trong "Đã kết nối sẵn trên Zernio", dùng luôn.
+    t.zernio
+        .lock()
+        .unwrap()
+        .workspaces
+        .get_mut(KEY_1)
+        .unwrap()
+        .accounts
+        .push(
+            json!({ "_id": "ig1", "platform": "instagram", "profileId": { "_id": "prof_khac" },
+                "displayName": "hoa.mattroi", "platformUserId": "ig_mt", "isActive": true }),
+        );
+    let r = t
+        .owner
+        .get(&url(&t.chain, "channels/zernio-accounts"))
+        .await;
+    let list = r.body["accounts"].as_array().unwrap();
+    assert_eq!(list.len(), 1, "{list:?}");
+    assert_eq!(list[0]["account_id"], "ig1");
+    assert_eq!(list[0]["key_name"], "Zernio 1");
+    assert_eq!(list[0]["taken"], false);
+    let r = t
+        .owner
+        .post(
+            &url(&t.chain, "channels/use-existing"),
+            json!({ "key_id": key_id, "account_id": "khong_co" }),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
+    let r = t
+        .owner
+        .post(
+            &url(&t.chain, "channels/use-existing"),
+            json!({ "key_id": key_id, "account_id": "ig1" }),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(
+        platform(&r.body, "instagram")["channels"][0]["name"],
+        "hoa.mattroi"
+    );
+
+    // Doanh nghiệp khác cùng key: trang đã thuộc doanh nghiệp 1 → không nạp, không dùng được,
+    // và không bị gỡ bên Zernio.
+    let chain2 = t.owner.create_chain("Tiệm thứ hai").await;
+    let r = add_key(&mut t.owner, &chain2, "Zernio 1", KEY_1).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert!(
+        platform(&r.body, "facebook")["channels"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    let r = t.owner.get(&url(&chain2, "channels/zernio-accounts")).await;
+    let list = r.body["accounts"].as_array().unwrap();
+    assert!(list.iter().all(|a| a["taken"] == true), "{list:?}");
+    let key2 = list[0]["key_id"].as_str().unwrap().to_owned();
+    let r = t
+        .owner
+        .post(
+            &url(&chain2, "channels/use-existing"),
+            json!({ "key_id": key2, "account_id": "fs1" }),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CONFLICT);
+    assert_eq!(r.code(), "cannot_use");
+    assert!(
+        t.zernio.lock().unwrap().workspaces[KEY_1]
+            .accounts
+            .iter()
+            .any(|a| a["_id"] == "fs1")
+    );
+    // Key của doanh nghiệp 1 không dùng được ở doanh nghiệp 2.
+    let r = t
+        .owner
+        .post(
+            &url(&chain2, "channels/use-existing"),
+            json!({ "key_id": key_id, "account_id": "fs1" }),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
+
+    // Gỡ là quyền của chủ: ngắt → gỡ bên Zernio, trống chỗ để kết nối trang khác.
+    let fb_id: String =
+        sqlx::query_scalar("SELECT id::text FROM channels WHERE account_id = 'fs1'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let r = t
+        .owner
+        .delete(&url(&t.chain, &format!("channels/{fb_id}")))
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert!(
+        t.zernio.lock().unwrap().workspaces[KEY_1]
+            .accounts
+            .iter()
+            .all(|a| a["_id"] != "fs1")
+    );
 }
 
 #[sqlx::test(migrations = false)]

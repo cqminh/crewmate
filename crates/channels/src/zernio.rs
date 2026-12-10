@@ -244,6 +244,17 @@ impl ZernioApi<'_> {
         }))
     }
 
+    /// Profile dùng được trong workspace (bỏ profile vượt hạn mức gói), profile mặc định trước.
+    pub async fn usable_profile(&self) -> Result<Option<String>> {
+        let r = self.call(Method::GET, "/profiles", &[], None).await?;
+        let mut list: Vec<&Value> = r["profiles"]
+            .as_array()
+            .map(|l| l.iter().filter(|p| p["isOverLimit"] != true).collect())
+            .unwrap_or_default();
+        list.sort_by_key(|p| p["isDefault"] != true);
+        Ok(list.into_iter().find_map(id_of))
+    }
+
     pub async fn create_profile(&self, name: &str, external_id: &str) -> Result<String> {
         match self
             .call(
@@ -363,6 +374,7 @@ impl AccountInfo {
             platform_ref: text(&v["pageId"])
                 .or_else(|| text(&meta["pageId"]))
                 .or_else(|| text(&v["selectedPageId"]))
+                .or_else(|| text(&meta["selectedPageId"]))
                 .or_else(|| text(&v["platformUserId"])),
             name: text(&v["displayName"])
                 .or_else(|| text(&v["name"]))

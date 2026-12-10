@@ -11,6 +11,7 @@
 //!   xem danh sách kênh.
 
 mod connect;
+mod existing;
 mod handlers;
 mod keys;
 mod webhook;
@@ -265,6 +266,11 @@ impl Channels {
                 Ok(n) => tracing::info!("đã đăng ký lại webhook Zernio cho {n} key"),
                 Err(e) => tracing::warn!("đồng bộ webhook Zernio lỗi: {e}"),
             }
+            match existing::import_all(&this).await {
+                Ok(0) => {}
+                Ok(n) => tracing::info!("đã nạp {n} trang có sẵn trên Zernio"),
+                Err(e) => tracing::warn!("nạp trang có sẵn trên Zernio lỗi: {e:?}"),
+            }
         });
     }
 }
@@ -284,6 +290,16 @@ where
             "/chains/{chain_id}/channels/connect",
             Access::Chain,
             post(connect::start),
+        )
+        .route(
+            "/chains/{chain_id}/channels/zernio-accounts",
+            Access::Chain,
+            get(existing::list),
+        )
+        .route(
+            "/chains/{chain_id}/channels/use-existing",
+            Access::Chain,
+            post(existing::use_existing),
         )
         .route(
             "/chains/{chain_id}/channels/{channel_id}",
@@ -327,6 +343,8 @@ where
         handlers::disconnect,
         connect::start,
         connect::callback,
+        existing::list,
+        existing::use_existing,
         keys::add_key,
         keys::remove_key,
         keys::retry_webhook,

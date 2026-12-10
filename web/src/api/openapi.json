@@ -3443,6 +3443,172 @@
         }
       }
     },
+    "/api/chains/{chain_id}/channels/use-existing": {
+      "post": {
+        "tags": [
+          "channels"
+        ],
+        "summary": "Dùng 1 tài khoản có sẵn trên Zernio cho doanh nghiệp (chỉ chủ doanh nghiệp). Server hỏi lại Zernio\ntài khoản có trong workspace của key không, không tin dữ liệu web gửi lên.",
+        "operationId": "channel_use_existing",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UseAccountInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelsPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`owner_only`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`cannot_use` (trang của doanh nghiệp khác / mất kết nối / nền tảng chưa hỗ trợ)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`zernio_unreachable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`encryption_unavailable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/channels/zernio-accounts": {
+      "get": {
+        "tags": [
+          "channels"
+        ],
+        "summary": "Tài khoản trong workspace Zernio của các key mà doanh nghiệp chưa dùng (chỉ chủ doanh nghiệp).",
+        "operationId": "channel_zernio_accounts",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZernioAccounts"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`owner_only`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`encryption_unavailable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/chains/{chain_id}/channels/{channel_id}": {
       "delete": {
         "tags": [
@@ -10077,6 +10243,21 @@
           }
         }
       },
+      "UseAccountInput": {
+        "type": "object",
+        "required": [
+          "key_id",
+          "account_id"
+        ],
+        "properties": {
+          "account_id": {
+            "type": "string"
+          },
+          "key_id": {
+            "$ref": "#/components/schemas/ZernioKeyId"
+          }
+        }
+      },
       "UserChainView": {
         "type": "object",
         "description": "1 chuỗi người dùng làm chủ / tham gia.",
@@ -10163,6 +10344,68 @@
         "properties": {
           "ok": {
             "type": "boolean"
+          }
+        }
+      },
+      "ZernioAccountView": {
+        "type": "object",
+        "required": [
+          "key_id",
+          "key_name",
+          "account_id",
+          "platform",
+          "name",
+          "taken"
+        ],
+        "properties": {
+          "account_id": {
+            "type": "string"
+          },
+          "key_id": {
+            "$ref": "#/components/schemas/ZernioKeyId"
+          },
+          "key_name": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string",
+            "description": "Tên nền tảng, vd `facebook`."
+          },
+          "taken": {
+            "type": "boolean",
+            "description": "Trang đang được 1 doanh nghiệp khác dùng (1 trang chỉ thuộc 1 doanh nghiệp)."
+          },
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ZernioAccounts": {
+        "type": "object",
+        "required": [
+          "accounts",
+          "failed_keys"
+        ],
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ZernioAccountView"
+            },
+            "description": "Tài khoản trên Zernio chưa dùng cho doanh nghiệp này (nền tảng hỗ trợ, đang hoạt động)."
+          },
+          "failed_keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Tên các key không đọc được lúc này (Zernio lỗi / từ chối key)."
           }
         }
       },

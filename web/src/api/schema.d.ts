@@ -848,6 +848,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chains/{chain_id}/channels/use-existing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dùng 1 tài khoản có sẵn trên Zernio cho doanh nghiệp (chỉ chủ doanh nghiệp). Server hỏi lại Zernio
+         *     tài khoản có trong workspace của key không, không tin dữ liệu web gửi lên.
+         */
+        post: operations["channel_use_existing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/channels/zernio-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tài khoản trong workspace Zernio của các key mà doanh nghiệp chưa dùng (chỉ chủ doanh nghiệp). */
+        get: operations["channel_zernio_accounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chains/{chain_id}/channels/{channel_id}": {
         parameters: {
             query?: never;
@@ -2643,6 +2680,10 @@ export interface components {
             /** Format: int64 */
             tokens_out: number;
         };
+        UseAccountInput: {
+            account_id: string;
+            key_id: components["schemas"]["ZernioKeyId"];
+        };
         /** @description 1 chuỗi người dùng làm chủ / tham gia. */
         UserChainView: {
             chain_id: components["schemas"]["ChainId"];
@@ -2672,6 +2713,23 @@ export interface components {
         };
         WebhookAck: {
             ok: boolean;
+        };
+        ZernioAccountView: {
+            account_id: string;
+            key_id: components["schemas"]["ZernioKeyId"];
+            key_name: string;
+            name: string;
+            /** @description Tên nền tảng, vd `facebook`. */
+            platform: string;
+            /** @description Trang đang được 1 doanh nghiệp khác dùng (1 trang chỉ thuộc 1 doanh nghiệp). */
+            taken: boolean;
+            username?: string | null;
+        };
+        ZernioAccounts: {
+            /** @description Tài khoản trên Zernio chưa dùng cho doanh nghiệp này (nền tảng hỗ trợ, đang hoạt động). */
+            accounts: components["schemas"]["ZernioAccountView"][];
+            /** @description Tên các key không đọc được lúc này (Zernio lỗi / từ chối key). */
+            failed_keys: string[];
         };
         /**
          * Format: uuid
@@ -5306,6 +5364,138 @@ export interface operations {
             };
             /** @description `zernio_unreachable` */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `encryption_unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    channel_use_existing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseAccountInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelsPage"];
+                };
+            };
+            /** @description `owner_only` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `cannot_use` (trang của doanh nghiệp khác / mất kết nối / nền tảng chưa hỗ trợ) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `zernio_unreachable` */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `encryption_unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    channel_zernio_accounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZernioAccounts"];
+                };
+            };
+            /** @description `owner_only` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
                 headers: {
                     [name: string]: unknown;
                 };

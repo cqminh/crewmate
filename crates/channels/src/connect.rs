@@ -225,8 +225,16 @@ async fn ensure_profile(
         None => {
             // Tên profile phải duy nhất trong workspace (1 key dùng cho nhiều doanh nghiệp được) → kèm 8 ký tự id.
             let name: String = chain_name.chars().take(40).collect();
-            api.create_profile(&format!("{name} · {}", &external[..8]), &external)
-                .await?
+            match api
+                .create_profile(&format!("{name} · {}", &external[..8]), &external)
+                .await
+            {
+                Ok(p) => p,
+                // Gói Free cũ của Zernio chỉ cho 2 profile (402) — khác hết chỗ kết nối: key là của chủ
+                // doanh nghiệp → dùng profile có sẵn (mặc định trước). Không có cái nào → báo lỗi gốc.
+                Err(e) if e.is_free_tier() => api.usable_profile().await?.ok_or(e)?,
+                Err(e) => return Err(e),
+            }
         }
     };
     if let Err(e) =
@@ -261,7 +269,7 @@ async fn mark_full(ch: &Channels, chain_id: ChainId, id: ZernioKeyId) -> ApiResu
 }
 
 /// Lỗi kết nối hiện cho người dùng (qua `?connect_error=` trên trang Kênh kết nối).
-struct ConnectFail(String);
+pub(crate) struct ConnectFail(pub String);
 
 impl From<ApiError> for ConnectFail {
     fn from(e: ApiError) -> Self {
@@ -300,12 +308,12 @@ fn no_capacity_message() -> String {
 }
 
 #[derive(sqlx::FromRow)]
-struct Pending {
-    chain_id: ChainId,
-    key_id: ZernioKeyId,
-    member_id: MemberId,
-    user_id: UserId,
-    platform: String,
+pub(crate) struct Pending {
+    pub(crate) chain_id: ChainId,
+    pub(crate) key_id: ZernioKeyId,
+    pub(crate) member_id: MemberId,
+    pub(crate) user_id: UserId,
+    pub(crate) platform: String,
 }
 
 /// Mạng xã hội (qua Zernio) đưa trình duyệt về sau khi cấp quyền → lưu kênh → chuyển về trang Kênh kết nối
@@ -441,7 +449,11 @@ async fn finish(
     let mut first_error = None;
     let mut saved = 0;
     for id in &ids {
-        match save_account(ch, &api, pending, &profile_id, id, query).await {
+        let saved_one = async {
+            let info = verify_in_profile(&api, &profile_id, id).await?;
+            store(ch, &api, pending, id, info, query.get("username"), true).await
+        };
+        match saved_one.await {
             Ok(()) => saved += 1,
             Err(e) => {
                 first_error.get_or_insert(e);
@@ -454,18 +466,14 @@ async fn finish(
     }
 }
 
-/// Lưu (hoặc nối lại) 1 tài khoản vừa cấp quyền. Không tin query: hỏi lại Zernio tài khoản có đúng
-/// thuộc profile của doanh nghiệp không.
-async fn save_account(
-    ch: &Channels,
+/// Không tin query: hỏi lại Zernio tài khoản vừa cấp quyền có đúng thuộc profile của doanh nghiệp không.
+async fn verify_in_profile(
     api: &ZernioApi<'_>,
-    pending: &Pending,
     profile_id: &str,
     account_id: &str,
-    query: &HashMap<String, String>,
-) -> Result<(), ConnectFail> {
+) -> Result<AccountInfo, ConnectFail> {
     let one = api.get_account(account_id).await?;
-    let info = match one.as_ref().map(AccountInfo::from) {
+    Ok(match one.as_ref().map(AccountInfo::from) {
         Some(info) if info.profile_id.as_deref() == Some(profile_id) => info,
         _ => {
             // Chi tiết account không có profileId → kiểm qua danh sách tài khoản của profile.
@@ -478,7 +486,21 @@ async fn save_account(
                 })?;
             AccountInfo::from(found)
         }
-    };
+    })
+}
+
+/// Lưu (hoặc nối lại) 1 tài khoản đã kiểm là thuộc workspace của key. `fresh` = tài khoản vừa được tạo
+/// bởi lần cấp quyền này (trang đã thuộc doanh nghiệp khác → gỡ bên Zernio cho khỏi chiếm chỗ); tài khoản
+/// có sẵn trên Zernio thì không gỡ (có thể đang được dùng ở nơi khác).
+pub(crate) async fn store(
+    ch: &Channels,
+    api: &ZernioApi<'_>,
+    pending: &Pending,
+    account_id: &str,
+    info: AccountInfo,
+    fallback_name: Option<&String>,
+    fresh: bool,
+) -> Result<(), ConnectFail> {
     if info
         .platform
         .as_deref()
@@ -491,7 +513,7 @@ async fn save_account(
     let name = info
         .name
         .clone()
-        .or_else(|| query.get("username").cloned())
+        .or_else(|| fallback_name.cloned())
         .unwrap_or_else(|| {
             platform(&pending.platform)
                 .map_or("Tài khoản", |p| p.name)
@@ -546,7 +568,7 @@ async fn save_account(
         {
             drop(tx);
             // Trang đã thuộc doanh nghiệp khác → gỡ bên Zernio để không chiếm 1 kết nối.
-            if let Err(err) = api.disconnect_account(account_id).await {
+            if fresh && let Err(err) = api.disconnect_account(account_id).await {
                 tracing::warn!("gỡ tài khoản trùng bên Zernio lỗi: {err}");
             }
             return Err(ConnectFail(format!(

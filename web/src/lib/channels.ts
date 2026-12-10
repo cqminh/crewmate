@@ -21,3 +21,18 @@ export const channelsQuery = (chainId: string) =>
     queryFn: async () =>
       unwrap(await api.GET("/api/chains/{chain_id}/channels", { params: { path: { chain_id: chainId } } })),
   });
+
+export type ZernioAccount = components["schemas"]["ZernioAccountView"];
+
+/** Tài khoản đã có trên Zernio (nối từ trước) mà doanh nghiệp chưa dùng — chỉ chủ doanh nghiệp. */
+export const zernioAccountsQuery = (chainId: string) =>
+  queryOptions({
+    queryKey: ["chains", chainId, "channels", "zernio-accounts"],
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/api/chains/{chain_id}/channels/zernio-accounts", {
+          params: { path: { chain_id: chainId } },
+        }),
+      ),
+    staleTime: 30_000,
+  });

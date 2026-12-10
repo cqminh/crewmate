@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { AlertTriangle, ExternalLink, KeyRound, Plus, RefreshCw, Trash2, Unplug } from "lucide-react";
+import { AlertTriangle, ExternalLink, KeyRound, Link2, Plus, RefreshCw, Trash2, Unplug } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError, api, errorMessage, unwrap } from "@/api/client";
 import { Field, FormError, FormNotice } from "@/components/auth-layout";
@@ -33,8 +33,10 @@ import {
   type ChannelsPage,
   FEATURE_LABEL,
   type PlatformView,
+  type ZernioAccount,
   type ZernioKey,
   channelsQuery,
+  zernioAccountsQuery,
 } from "@/lib/channels";
 import { chainQuery } from "@/lib/org";
 
@@ -71,8 +73,15 @@ function ChannelsScreen({ chainId }: { chainId: string }) {
   const page = useQuery(channelsQuery(chainId));
   const [keyPrompt, setKeyPrompt] = useState<KeyPrompt | null>(null);
   const [disconnecting, setDisconnecting] = useState<ChannelView | null>(null);
+  const owner = page.data?.can_manage ?? false;
+  // Trang đã nối sẵn trên Zernio (từ trước / ứng dụng khác) → hiện để dùng luôn, và biết chỗ miễn phí đang bị ai chiếm.
+  const existing = useQuery({ ...zernioAccountsQuery(chainId), enabled: owner && (page.data?.keys.length ?? 0) > 0 });
+  const existingAccounts = existing.data?.accounts ?? [];
 
-  const setPage = (data: ChannelsPage) => queryClient.setQueryData(channelsQuery(chainId).queryKey, data);
+  const setPage = (data: ChannelsPage) => {
+    queryClient.setQueryData(channelsQuery(chainId).queryKey, data);
+    void queryClient.invalidateQueries({ queryKey: zernioAccountsQuery(chainId).queryKey });
+  };
 
   // Mạng xã hội đưa về (?connected= / ?connect_error=) → báo 1 lần rồi xoá khỏi địa chỉ.
   useEffect(() => {
@@ -118,8 +127,25 @@ function ChannelsScreen({ chainId }: { chainId: string }) {
     onError: (err) => toast.error(errorMessage(err)),
   });
 
+  const adopt = useMutation({
+    mutationFn: async (a: ZernioAccount) =>
+      unwrap(
+        await api.POST("/api/chains/{chain_id}/channels/use-existing", {
+          params: { path: { chain_id: chainId } },
+          body: { key_id: a.key_id, account_id: a.account_id },
+        }),
+      ),
+    onSuccess: (data, a) => {
+      setPage(data);
+      toast.success(`Đã kết nối ${a.name}.`);
+    },
+    onError: (err) => {
+      toast.error(errorMessage(err));
+      void existing.refetch();
+    },
+  });
+
   const data = page.data;
-  const owner = data?.can_manage ?? false;
   const startConnect = (platform: string) => {
     // Chưa có key nào → hướng dẫn thêm key trước, thêm xong tự kết nối tiếp.
     if (data && data.keys.length === 0) setKeyPrompt({ then: platform });
@@ -156,9 +182,17 @@ function ChannelsScreen({ chainId }: { chainId: string }) {
                 disabled={connect.isPending}
                 onConnect={() => startConnect(p.key)}
                 onDisconnect={setDisconnecting}
+                existing={existingAccounts.filter((a) => a.platform === p.key)}
+                using={adopt.isPending ? adopt.variables?.account_id : undefined}
+                onUseExisting={(a) => adopt.mutate(a)}
               />
             ))}
           </div>
+          {owner && existing.data && existing.data.failed_keys.length > 0 && (
+            <FormNotice
+              message={`Chưa đọc được danh sách trang trên Zernio của key: ${existing.data.failed_keys.join(", ")}.`}
+            />
+          )}
           {owner && <KeysSection chainId={chainId} page={data} onPage={setPage} onAdd={() => setKeyPrompt({})} />}
         </>
       )}
@@ -167,14 +201,23 @@ function ChannelsScreen({ chainId }: { chainId: string }) {
         <AddKeyDialog
           chainId={chainId}
           prompt={keyPrompt}
+          occupied={keyPrompt.then ? existingAccounts : []}
           freePerKey={data.free_per_key}
           encryptionReady={data.encryption_ready}
           onCancel={() => setKeyPrompt(null)}
           onDone={(next) => {
+            const count = (pg: ChannelsPage) => pg.platforms.reduce((n, p) => n + p.channels.length, 0);
+            const loaded = count(next) - count(data);
+            const target = (pg: ChannelsPage) =>
+              pg.platforms.find((p) => p.key === keyPrompt.then)?.channels.length ?? 0;
             setPage(next);
             setKeyPrompt(null);
-            toast.success("Đã thêm key Zernio.");
-            if (keyPrompt.then) connect.mutate(keyPrompt.then);
+            toast.success(
+              loaded > 0 ? `Đã thêm key Zernio, tải về ${loaded} trang đã kết nối sẵn.` : "Đã thêm key Zernio.",
+            );
+            // Key mang theo sẵn trang của nền tảng vừa bấm → hiện trang đó, không mở cấp quyền nữa
+            // (muốn thêm trang khác thì bấm "Thêm tài khoản").
+            if (keyPrompt.then && target(next) === target(data)) connect.mutate(keyPrompt.then);
           }}
         />
       )}
@@ -202,6 +245,10 @@ function PlatformCard(props: {
   disabled: boolean;
   onConnect: () => void;
   onDisconnect: (c: ChannelView) => void;
+  existing: ZernioAccount[];
+  /** account_id đang được "Dùng trang này". */
+  using?: string;
+  onUseExisting: (a: ZernioAccount) => void;
 }) {
   const p = props.platform;
   const has = p.channels.length > 0;
@@ -237,6 +284,20 @@ function PlatformCard(props: {
             onDisconnect={() => props.onDisconnect(c)}
           />
         ))}
+        {props.owner && props.existing.length > 0 && (
+          <div className="grid gap-2">
+            <p className="text-xs font-medium text-muted-foreground">Đã kết nối sẵn trên Zernio</p>
+            {props.existing.map((a) => (
+              <ExistingRow
+                key={`${a.key_id}:${a.account_id}`}
+                account={a}
+                busy={props.using === a.account_id}
+                disabled={props.using !== undefined}
+                onUse={() => props.onUseExisting(a)}
+              />
+            ))}
+          </div>
+        )}
       </CardContent>
       {props.owner && p.available && (
         <CardFooter>
@@ -283,6 +344,28 @@ function ChannelRow(props: {
             <Unplug /> Ngắt kết nối
           </DropdownMenuItem>
         </RowMenu>
+      )}
+    </div>
+  );
+}
+
+function ExistingRow(props: { account: ZernioAccount; busy: boolean; disabled: boolean; onUse: () => void }) {
+  const a = props.account;
+  return (
+    <div className="flex items-center gap-3 rounded-lg border border-dashed p-2.5">
+      <Avatar className="size-8">
+        <AvatarFallback>{a.name.slice(0, 1).toUpperCase()}</AvatarFallback>
+      </Avatar>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium">{a.name}</p>
+        <p className="truncate text-xs text-muted-foreground">
+          {a.taken ? "Đang dùng ở doanh nghiệp khác" : `Key ${a.key_name} · chưa dùng ở đây`}
+        </p>
+      </div>
+      {!a.taken && (
+        <Button size="sm" variant="outline" disabled={props.disabled} onClick={props.onUse}>
+          {props.busy ? <Spinner /> : <Link2 />} Dùng trang này
+        </Button>
       )}
     </div>
   );
@@ -420,6 +503,8 @@ function KeysSection(props: {
 function AddKeyDialog(props: {
   chainId: string;
   prompt: KeyPrompt;
+  /** Trang có sẵn trên Zernio đang chiếm chỗ miễn phí của các key. */
+  occupied: ZernioAccount[];
   freePerKey: number;
   encryptionReady: boolean;
   onCancel: () => void;
@@ -456,6 +541,16 @@ function AddKeyDialog(props: {
               {props.prompt.reason ?? "Mạng xã hội kết nối qua Zernio, chỉ cần làm 1 lần."}
             </DialogDescription>
           </DialogHeader>
+          {props.occupied.length > 0 && (
+            <Alert>
+              <AlertTriangle />
+              <AlertTitle>Chỗ miễn phí đang dùng cho</AlertTitle>
+              <AlertDescription>
+                {props.occupied.map((a) => a.name).join(", ")}. Nếu là trang của bạn, đóng hộp này và bấm "Dùng trang
+                này" ở thẻ mạng xã hội; hoặc gỡ bớt trên zernio.com rồi kết nối lại.
+              </AlertDescription>
+            </Alert>
+          )}
           <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
             <li>
               Tạo tài khoản miễn phí ở{" "}

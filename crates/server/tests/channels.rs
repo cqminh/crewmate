@@ -18,6 +18,7 @@ use axum::{
     routing::get,
 };
 use common::*;
+use crewmate_ai::{ChatResponse, FakeLlm, LlmClient, LlmError};
 use crewmate_channels::{Channels, Zernio};
 use hmac::{Hmac, Mac};
 use serde_json::{Value, json};
@@ -52,6 +53,10 @@ struct Fake {
     /// redirect_url, key, profileId.
     last_connect: Option<(String, String, String)>,
     next: usize,
+    /// Lời gọi gửi tin / trả lời bình luận / đăng bài: (đường dẫn, thân, Idempotency-Key).
+    calls: Vec<(String, Value, Option<String>)>,
+    /// Bài đã tạo bên Zernio.
+    posts: Vec<Value>,
 }
 
 type Shared = Arc<Mutex<Fake>>;
@@ -215,6 +220,75 @@ async fn account(
     }
 }
 
+/// Gửi tin, trả lời bình luận, nhắn riêng: ghi lại lời gọi, trả id mới.
+async fn inbox_send(
+    State(s): State<Shared>,
+    h: HeaderMap,
+    uri: axum::http::Uri,
+    Json(body): Json<Value>,
+) -> R {
+    let mut f = s.lock().unwrap();
+    if !f.workspaces.contains_key(&bearer(&h)) {
+        return denied();
+    }
+    f.next += 1;
+    let n = f.next;
+    let idem = h
+        .get("idempotency-key")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_owned);
+    let path = uri.path().to_owned();
+    f.calls.push((path.clone(), body, idem));
+    if path.ends_with("/private-reply") {
+        ok(json!({ "success": true, "messageId": format!("pr{n}") }))
+    } else if path.starts_with("/inbox/comments/") {
+        ok(json!({ "success": true, "data": { "commentId": format!("rc{n}") } }))
+    } else {
+        ok(json!({ "success": true, "data": { "messageId": format!("out{n}") } }))
+    }
+}
+
+async fn posts_api(State(s): State<Shared>, h: HeaderMap, Json(body): Json<Value>) -> R {
+    let mut f = s.lock().unwrap();
+    if !f.workspaces.contains_key(&bearer(&h)) {
+        return denied();
+    }
+    f.next += 1;
+    let n = f.next;
+    let idem = h
+        .get("idempotency-key")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_owned);
+    f.calls.push(("/posts".into(), body.clone(), idem));
+    let scheduled = body["scheduledFor"].is_string();
+    let platforms: Vec<Value> = body["platforms"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| {
+            json!({ "platform": p["platform"], "accountId": { "_id": p["accountId"] },
+                    "status": if scheduled { "pending" } else { "published" },
+                    "platformPostUrl": if scheduled { Value::Null } else { json!(format!("https://facebook.com/p/{n}")) } })
+        })
+        .collect();
+    let post = json!({ "_id": format!("zp{n}"), "status": if scheduled { "scheduled" } else { "published" },
+                       "platforms": platforms });
+    f.posts.push(post.clone());
+    (StatusCode::CREATED, Json(json!({ "post": post })))
+}
+
+async fn post_one(State(s): State<Shared>, method: Method, Path(id): Path<String>) -> R {
+    let mut f = s.lock().unwrap();
+    let Some(i) = f.posts.iter().position(|p| p["_id"] == id.as_str()) else {
+        return (StatusCode::NOT_FOUND, Json(json!({ "error": "not found" })));
+    };
+    if method == Method::DELETE {
+        f.posts.remove(i);
+        return ok(json!({ "success": true }));
+    }
+    ok(json!({ "post": f.posts[i] }))
+}
+
 /// Khởi động Zernio giả → (địa chỉ, trạng thái).
 async fn fake_zernio() -> (String, Shared) {
     let mut fake = Fake {
@@ -244,6 +318,17 @@ async fn fake_zernio() -> (String, Shared) {
         .route("/connect/{platform}", get(connect))
         .route("/accounts", get(accounts))
         .route("/accounts/{id}", get(account).delete(account))
+        .route(
+            "/inbox/conversations/{id}/messages",
+            axum::routing::post(inbox_send),
+        )
+        .route("/inbox/comments/{post}", axum::routing::post(inbox_send))
+        .route(
+            "/inbox/comments/{post}/{comment}/private-reply",
+            axum::routing::post(inbox_send),
+        )
+        .route("/posts", axum::routing::post(posts_api))
+        .route("/posts/{id}", get(post_one).delete(post_one))
         .with_state(shared.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -287,9 +372,16 @@ impl Fake {
 
 // ---------- dựng app ----------
 
+/// Lời tạo client LLM ghi lại: (base_url, key).
+type Clients = Arc<Mutex<Vec<(String, Option<String>)>>>;
+
 struct T {
     app: Router,
+    st: crewmate_server::AppState,
     zernio: Shared,
+    llm: Arc<FakeLlm>,
+    /// Client LLM đã dựng: (địa chỉ, key).
+    clients: Clients,
     owner: Browser,
     chain: String,
 }
@@ -303,13 +395,32 @@ async fn setup(pool: &PgPool) -> T {
         Zernio::new(base),
         Some(PUBLIC.into()),
     );
-    let app = crewmate_server::build_router(state);
+    let llm = Arc::new(FakeLlm::default());
+    let clients: Clients = Arc::default();
+    let (l, c) = (llm.clone(), clients.clone());
+    state.ai = state.ai.with_client_factory(Arc::new(move |cfg| {
+        c.lock().unwrap().push((
+            cfg.base_url.clone(),
+            cfg.api_key.as_ref().map(|k| k.expose().to_owned()),
+        ));
+        l.clone() as Arc<dyn LlmClient>
+    }));
+    // AI hệ thống: Ollama tự host (không cần key).
+    sqlx::query("UPDATE ai_providers SET base_url = 'http://localhost:11434'")
+        .execute(pool)
+        .await
+        .unwrap();
+    let state = state.rewire();
+    let app = crewmate_server::build_router(state.clone());
     let mut owner = Browser::new(&app);
     owner.signup(OWNER).await;
     let chain = owner.create_chain("Hoa Hồng Spa").await;
     T {
         app,
+        st: state,
         zernio,
+        llm,
+        clients,
         owner,
         chain,
     }
@@ -916,4 +1027,543 @@ async fn webhook_checks_signature_dedupes_and_marks_lost(pool: PgPool) {
     let z = t.zernio.lock().unwrap();
     assert!(z.workspaces[KEY_1].accounts.is_empty());
     assert!(z.workspaces[KEY_1].webhooks.is_empty());
+}
+
+// ---------- Hộp thư khách ----------
+
+fn say(s: &str) -> Result<ChatResponse, LlmError> {
+    Ok(ChatResponse::text(s))
+}
+
+/// Agent Trò chuyện đang chạy, tự chủ `autonomy`.
+async fn chat_agent(t: &mut T, autonomy: &str) -> String {
+    let r = t
+        .owner
+        .post(
+            &url(&t.chain, "agents"),
+            json!({
+                "template_key": "core.chat",
+                "settings": {
+                    "display_name": "Mai", "persona": { "self_name": "em", "customer_term": "anh/chị",
+                    "voice": "lễ phép", "samples": [] }, "knowledge_folder_ids": [], "autonomy": autonomy,
+                    "daily_limit": null, "monthly_limit": null, "schedule": null
+                },
+                "access": { "all_branches": true, "branch_ids": [], "permissions": [], "supervisor_id": null,
+                            "autonomy_cap": "auto", "daily_limit_cap": null, "monthly_limit_cap": null }
+            }),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let id = r.body["id"].as_str().unwrap().to_owned();
+    let r = t
+        .owner
+        .post(&url(&t.chain, &format!("agents/{id}/enable")), json!({}))
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    id
+}
+
+/// Thêm key + nối 1 trang Facebook → (key_id, secret webhook, channel_id).
+async fn fb_page(t: &mut T) -> (String, String, String) {
+    let r = add_key(&mut t.owner, &t.chain, "Zernio 1", KEY_1).await;
+    let key_id = r.body["keys"][0]["id"].as_str().unwrap().to_owned();
+    connect_page(t, "facebook", "acc1", "page1", "Tiệm Hoa A").await;
+    let secret = t.zernio.lock().unwrap().secret_of(KEY_1);
+    let r = t.owner.get(&url(&t.chain, "channels")).await;
+    let channel = platform(&r.body, "facebook")["channels"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    (key_id, secret, channel)
+}
+
+fn customer_msg(ev: &str, conv: &str, mid: &str, text: &str) -> Value {
+    json!({ "id": ev, "event": "message.received",
+            "account": { "accountId": "acc1", "platform": "facebook" },
+            "conversation": { "id": conv, "participantId": "u1", "participantName": "Chị Mai" },
+            "message": { "id": mid, "platformMessageId": mid, "conversationId": conv, "platform": "facebook",
+                         "text": text, "sender": { "id": "u1", "name": "Chị Mai" } } })
+}
+
+fn calls(t: &T, prefix: &str) -> Vec<(String, Value, Option<String>)> {
+    t.zernio
+        .lock()
+        .unwrap()
+        .calls
+        .iter()
+        .filter(|c| c.0.starts_with(prefix))
+        .cloned()
+        .collect()
+}
+
+#[sqlx::test(migrations = false)]
+async fn inbox_receives_messages_and_agent_replies(pool: PgPool) {
+    let mut t = setup(&pool).await;
+    let (key_id, secret, channel) = fb_page(&mut t).await;
+    let agent = chat_agent(&mut t, "auto").await;
+    let r = t
+        .owner
+        .put(
+            &url(&t.chain, &format!("inbox/agents/{channel}")),
+            json!({ "agent_id": agent }),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(r.body["channels"][0]["agent_id"], agent.as_str());
+
+    // Khách nhắn 2 tin liền → agent trả lời 1 lần cho cả cụm.
+    for (ev, mid, text) in [
+        ("e1", "m1", "Shop ơi"),
+        ("e2", "m2", "Còn hoa hồng đỏ không?"),
+    ] {
+        assert_eq!(
+            send_webhook(
+                &t.app,
+                &key_id,
+                &secret,
+                &customer_msg(ev, "conv1", mid, text)
+            )
+            .await,
+            StatusCode::OK
+        );
+    }
+    t.llm.push(say("Dạ còn ạ, anh/chị cần bao nhiêu bông?"));
+    t.st.inbox.run_once().await.unwrap();
+    let req = &t.llm.requests()[0];
+    let last = format!("{:?}", req.messages.last().unwrap());
+    assert!(
+        last.contains("Shop ơi") && last.contains("hoa hồng đỏ"),
+        "{last}"
+    );
+
+    let r = t.owner.get(&url(&t.chain, "conversations")).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let list = r.body["items"].as_array().unwrap();
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0]["contact_name"], "Chị Mai");
+    assert_eq!(list[0]["unread"], 2);
+    let conv = list[0]["id"].as_str().unwrap().to_owned();
+    let sent = calls(&t, "/inbox/conversations/conv1/messages");
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].1["accountId"], "acc1");
+    assert_eq!(
+        sent[0].1["message"],
+        "Dạ còn ạ, anh/chị cần bao nhiêu bông?"
+    );
+    assert!(sent[0].2.is_some(), "có Idempotency-Key");
+
+    // Zernio báo lại tin mình vừa gửi → không ghi trùng.
+    let echo = json!({ "id": "e3", "event": "message.sent", "account": { "accountId": "acc1" },
+        "conversation": { "id": "conv1", "participantId": "u1" },
+        "message": { "id": "x", "platformMessageId": "fb_out_1", "conversationId": "conv1", "sentVia": "api",
+                     "text": "Dạ còn ạ, anh/chị cần bao nhiêu bông?" } });
+    send_webhook(&t.app, &key_id, &secret, &echo).await;
+    t.st.inbox.run_once().await.unwrap();
+    let r = t
+        .owner
+        .get(&url(&t.chain, &format!("conversations/{conv}")))
+        .await;
+    let msgs = r.body["messages"].as_array().unwrap();
+    assert_eq!(msgs.len(), 3, "{msgs:?}");
+    assert_eq!(msgs[2]["author"], "agent");
+    assert_eq!(msgs[2]["author_name"], "Mai");
+    assert_eq!(msgs[2]["status"], "sent");
+    assert_eq!(r.body["window"], "open");
+    assert_eq!(r.body["agent"]["name"], "Mai");
+
+    // Người trả lời tay → agent dừng ở cuộc này; gửi lại cùng id không gửi 2 lần.
+    let cid = uuid::Uuid::now_v7().to_string();
+    for _ in 0..2 {
+        let r = t
+            .owner
+            .post(
+                &url(&t.chain, &format!("conversations/{conv}/messages")),
+                json!({ "client_id": cid, "text": "Shop gửi mẫu nhé" }),
+            )
+            .await;
+        assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+        assert_eq!(r.body["conversation"]["bot_paused"], true);
+        assert_eq!(r.body["conversation"]["unread"], 0);
+    }
+    assert_eq!(calls(&t, "/inbox/conversations/conv1/messages").len(), 2);
+
+    // Khách nhắn tiếp: agent đang dừng → không gọi AI.
+    send_webhook(
+        &t.app,
+        &key_id,
+        &secret,
+        &customer_msg("e4", "conv1", "m4", "Dạ 10 bông"),
+    )
+    .await;
+    t.st.inbox.run_once().await.unwrap();
+    assert_eq!(t.llm.requests().len(), 1);
+
+    // Bật lại agent + tin cũ hơn 24 giờ → agent không tự gửi, để nháp; duyệt (sửa) → gửi thẻ HUMAN_AGENT.
+    let r = t
+        .owner
+        .patch(
+            &url(&t.chain, &format!("conversations/{conv}")),
+            json!({ "bot_paused": false }),
+        )
+        .await;
+    assert_eq!(r.body["conversation"]["bot_paused"], false);
+    send_webhook(
+        &t.app,
+        &key_id,
+        &secret,
+        &customer_msg("e5", "conv1", "m5", "Giao chiều nay được không?"),
+    )
+    .await;
+    t.st.inbox.run_once().await.unwrap(); // hẹn agent… (đã chạy trong run_once)
+    // run_once đã cho agent chạy nhưng kịch bản AI trống → lỗi → cần người.
+    let r = t
+        .owner
+        .get(&url(&t.chain, &format!("conversations/{conv}")))
+        .await;
+    assert_eq!(r.body["conversation"]["needs_human"], true);
+    sqlx::query(
+        "UPDATE conversations SET last_customer_at = now() - interval '30 hours', needs_human = false",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE conversations SET reply_due_at = now(), reply_batch_start = now()")
+        .execute(&pool)
+        .await
+        .unwrap();
+    t.llm.push(say("Dạ chiều nay giao được ạ"));
+    t.st.inbox.run_once().await.unwrap();
+    let r = t
+        .owner
+        .get(&url(&t.chain, &format!("conversations/{conv}")))
+        .await;
+    assert_eq!(r.body["window"], "human_only");
+    assert_eq!(r.body["conversation"]["has_draft"], true);
+    let draft = r.body["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["status"] == "draft")
+        .unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let r = t
+        .owner
+        .post(
+            &url(
+                &t.chain,
+                &format!("conversations/{conv}/messages/{draft}/approve"),
+            ),
+            json!({ "text": "Dạ chiều nay 4h shop giao ạ" }),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(r.body["conversation"]["has_draft"], false);
+    let sent = calls(&t, "/inbox/conversations/conv1/messages");
+    let last = &sent.last().unwrap().1;
+    assert_eq!(last["message"], "Dạ chiều nay 4h shop giao ạ");
+    assert_eq!(last["messageTag"], "HUMAN_AGENT");
+
+    // Quá 7 ngày → không nhắn được.
+    sqlx::query("UPDATE conversations SET last_customer_at = now() - interval '8 days'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let r = t
+        .owner
+        .post(
+            &url(&t.chain, &format!("conversations/{conv}/messages")),
+            json!({ "client_id": uuid::Uuid::now_v7(), "text": "Alo" }),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CONFLICT);
+    assert_eq!(r.code(), "window_closed");
+
+    // Trang gõ tay trong Facebook → ghi là của trang, agent dừng.
+    sqlx::query("UPDATE conversations SET bot_paused = false, last_customer_at = now()")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let typed = json!({ "id": "e6", "event": "message.sent", "account": { "accountId": "acc1" },
+        "conversation": { "id": "conv1", "participantId": "u1" },
+        "message": { "id": "y", "platformMessageId": "fb_typed", "conversationId": "conv1", "sentVia": "human",
+                     "text": "Chủ shop gõ" } });
+    send_webhook(&t.app, &key_id, &secret, &typed).await;
+    t.st.inbox.run_once().await.unwrap();
+    let r = t
+        .owner
+        .get(&url(&t.chain, &format!("conversations/{conv}")))
+        .await;
+    assert_eq!(r.body["conversation"]["bot_paused"], true);
+    assert_eq!(r.body["bot_paused_reason"], "page_reply");
+    assert!(
+        r.body["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|m| m["author"] == "page" && m["text"] == "Chủ shop gõ")
+    );
+
+    // Doanh nghiệp khác không thấy; nhân viên không có quyền → 403.
+    let mut other = Browser::new(&t.app);
+    other.signup("khac@kenh.test").await;
+    let chain_b = other.create_chain("Shop khác").await;
+    let r = other
+        .get(&format!("/api/chains/{chain_b}/conversations/{conv}"))
+        .await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
+    let r = other.get(&url(&t.chain, "conversations")).await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
+    let r = other
+        .get(&format!("/api/chains/{chain_b}/conversations"))
+        .await;
+    assert_eq!(r.body["items"].as_array().unwrap().len(), 0);
+}
+
+#[sqlx::test(migrations = false)]
+async fn inbox_comments_reply_and_private_reply(pool: PgPool) {
+    let mut t = setup(&pool).await;
+    let (key_id, secret, _) = fb_page(&mut t).await;
+    let comment = json!({ "id": "c-ev1", "event": "comment.received", "account": { "accountId": "acc1" },
+        "comment": { "id": "cm1", "platformPostId": "post1", "text": "Giá bó này bao nhiêu?",
+                     "author": { "id": "u9", "name": "Anh Tú" }, "platform": "facebook" },
+        "post": { "platformPostId": "post1", "content": "Bó hồng 20/11", "permalink": "https://facebook.com/post1" } });
+    send_webhook(&t.app, &key_id, &secret, &comment).await;
+    t.st.inbox.run_once().await.unwrap();
+    let r = t.owner.get(&url(&t.chain, "conversations")).await;
+    let item = &r.body["items"][0];
+    assert_eq!(item["kind"], "comment");
+    let conv = item["id"].as_str().unwrap().to_owned();
+    let r = t
+        .owner
+        .get(&url(&t.chain, &format!("conversations/{conv}")))
+        .await;
+    assert_eq!(r.body["post_text"], "Bó hồng 20/11");
+
+    let r = t
+        .owner
+        .post(
+            &url(&t.chain, &format!("conversations/{conv}/messages")),
+            json!({ "client_id": uuid::Uuid::now_v7(), "text": "Shop nhắn riêng anh nhé" }),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let c = calls(&t, "/inbox/comments/post1");
+    assert_eq!(c[0].1["commentId"], "cm1");
+
+    let pr_path = url(&t.chain, &format!("conversations/{conv}/private-reply"));
+    let pr_body = || json!({ "client_id": uuid::Uuid::now_v7(), "text": "Bó này 450k ạ" });
+    let r = t.owner.post(&pr_path, pr_body()).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(r.body["private_replied"], true);
+    assert_eq!(
+        calls(&t, "/inbox/comments/post1/cm1/private-reply").len(),
+        1
+    );
+    let r = t.owner.post(&pr_path, pr_body()).await;
+    assert_eq!(r.status, StatusCode::CONFLICT);
+    assert_eq!(r.code(), "already_replied");
+
+    // Khách trả lời dưới bình luận → cùng cuộc.
+    let reply = json!({ "id": "c-ev2", "event": "comment.received", "account": { "accountId": "acc1" },
+        "comment": { "id": "cm2", "platformPostId": "post1", "parentCommentId": "cm1", "text": "Ok shop",
+                     "author": { "id": "u9", "name": "Anh Tú" } } });
+    send_webhook(&t.app, &key_id, &secret, &reply).await;
+    t.st.inbox.run_once().await.unwrap();
+    let r = t.owner.get(&url(&t.chain, "conversations")).await;
+    assert_eq!(r.body["items"].as_array().unwrap().len(), 1);
+}
+
+// ---------- Đăng bài ----------
+
+#[sqlx::test(migrations = false)]
+async fn posts_publish_schedule_cancel(pool: PgPool) {
+    let mut t = setup(&pool).await;
+    let (_, _, channel) = fb_page(&mut t).await;
+    let r = t.owner.get(&url(&t.chain, "posts")).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(r.body["channels"][0]["id"], channel.as_str());
+
+    let cid = uuid::Uuid::now_v7().to_string();
+    for _ in 0..2 {
+        let r = t
+            .owner
+            .post(
+                &url(&t.chain, "posts"),
+                json!({ "client_id": cid, "content": "Hoa hồng mới về 🌹", "channel_ids": [channel],
+                        "media": [{ "type": "image", "url": "https://cdn.zernio.com/a.jpg" }] }),
+            )
+            .await;
+        assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+        assert_eq!(r.body["status"], "published");
+        assert!(
+            r.body["targets"][0]["url"]
+                .as_str()
+                .unwrap()
+                .starts_with("https://facebook.com/p/")
+        );
+    }
+    let made = calls(&t, "/posts");
+    assert_eq!(made.len(), 1, "gửi lại cùng id không đăng 2 lần");
+    assert_eq!(made[0].1["publishNow"], true);
+    assert_eq!(made[0].1["platforms"][0]["accountId"], "acc1");
+    assert_eq!(
+        made[0].1["mediaItems"][0]["url"],
+        "https://cdn.zernio.com/a.jpg"
+    );
+
+    // Ảnh không phải https, giờ hẹn quá sát → 400.
+    let bad = t
+        .owner
+        .post(
+            &url(&t.chain, "posts"),
+            json!({ "client_id": uuid::Uuid::now_v7(), "content": "x", "channel_ids": [channel],
+                    "media": [{ "type": "image", "url": "http://cdn/a.jpg" }] }),
+        )
+        .await;
+    assert_eq!(bad.status, StatusCode::BAD_REQUEST);
+    let soon = (chrono::Utc::now() + chrono::Duration::minutes(1)).to_rfc3339();
+    let bad = t
+        .owner
+        .post(
+            &url(&t.chain, "posts"),
+            json!({ "client_id": uuid::Uuid::now_v7(), "content": "x", "channel_ids": [channel], "scheduled_for": soon }),
+        )
+        .await;
+    assert_eq!(bad.code(), "invalid_schedule");
+
+    // Hẹn giờ rồi huỷ.
+    let later = (chrono::Utc::now() + chrono::Duration::hours(3)).to_rfc3339();
+    let r = t
+        .owner
+        .post(
+            &url(&t.chain, "posts"),
+            json!({ "client_id": uuid::Uuid::now_v7(), "content": "Sáng mai mở bán", "channel_ids": [channel],
+                    "scheduled_for": later }),
+        )
+        .await;
+    assert_eq!(r.body["status"], "scheduled", "{:?}", r.body);
+    assert!(calls(&t, "/posts").last().unwrap().1["scheduledFor"].is_string());
+    let id = r.body["id"].as_str().unwrap().to_owned();
+    let r = t.owner.delete(&url(&t.chain, &format!("posts/{id}"))).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(r.body["status"], "cancelled");
+    assert_eq!(
+        t.zernio.lock().unwrap().posts.len(),
+        1,
+        "bài hẹn giờ đã xoá bên Zernio"
+    );
+    let r = t.owner.delete(&url(&t.chain, &format!("posts/{id}"))).await;
+    assert_eq!(r.code(), "not_scheduled");
+
+    // AI viết giúp.
+    t.llm.push(say("🌹 Hoa hồng Đà Lạt mới về! #hoatuoi"));
+    let r = t
+        .owner
+        .post(
+            &url(&t.chain, "posts/ai-write"),
+            json!({ "brief": "hoa hồng mới về" }),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert!(r.body["content"].as_str().unwrap().contains("Hoa hồng"));
+
+    // Doanh nghiệp khác không đăng được lên trang này.
+    let mut other = Browser::new(&t.app);
+    other.signup("khac2@kenh.test").await;
+    let chain_b = other.create_chain("Shop khác").await;
+    let r = other
+        .post(
+            &format!("/api/chains/{chain_b}/posts"),
+            json!({ "client_id": uuid::Uuid::now_v7(), "content": "x", "channel_ids": [channel] }),
+        )
+        .await;
+    assert_eq!(r.code(), "invalid_channel");
+    let r = other.get(&format!("/api/chains/{chain_b}/posts")).await;
+    assert_eq!(r.body["items"].as_array().unwrap().len(), 0);
+}
+
+// ---------- Key AI riêng ----------
+
+#[sqlx::test(migrations = false)]
+async fn own_ai_key_is_used_and_not_limited(pool: PgPool) {
+    let mut t = setup(&pool).await;
+    let r = t.owner.get(&url(&t.chain, "ai-key")).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert!(r.body["key"].is_null());
+
+    // Thiếu key → 400; thử key → gọi đúng địa chỉ + key.
+    let input = json!({ "kind": "openai_compatible", "base_url": "http://localhost:8000/v1", "model": "m1",
+                        "enabled": true });
+    let r = t.owner.put(&url(&t.chain, "ai-key"), input.clone()).await;
+    assert_eq!(r.code(), "key_required");
+    t.llm.push(say("OK"));
+    let r = t
+        .owner
+        .post(
+            &url(&t.chain, "ai-key/test"),
+            json!({ "kind": "openai_compatible", "base_url": "http://localhost:8000/v1", "model": "m1",
+                    "api_key": "sk-own-12345678" }),
+        )
+        .await;
+    assert_eq!(r.body["ok"], true, "{:?}", r.body);
+    let mut with_key = input.clone();
+    with_key["api_key"] = json!("sk-own-12345678");
+    let r = t.owner.put(&url(&t.chain, "ai-key"), with_key).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(r.body["key"]["key_hint"], "5678");
+    assert!(
+        !r.body.to_string().contains("sk-own"),
+        "không trả key về web"
+    );
+
+    // AI hệ thống tắt + hết hạn mức → doanh nghiệp có key riêng vẫn chạy, đếm riêng.
+    sqlx::query("UPDATE ai_settings SET enabled = false, monthly_limit = 1")
+        .execute(&pool)
+        .await
+        .unwrap();
+    t.clients.lock().unwrap().clear();
+    t.llm.push(say("Bài viết"));
+    let r = t
+        .owner
+        .post(
+            &url(&t.chain, "posts/ai-write"),
+            json!({ "brief": "khai trương" }),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(
+        t.clients.lock().unwrap().as_slice(),
+        &[(
+            "http://localhost:8000/v1".to_owned(),
+            Some("sk-own-12345678".to_owned())
+        )]
+    );
+    let (byok, calls): (bool, i64) =
+        sqlx::query_as("SELECT byok, calls FROM ai_usage WHERE chain_id = $1::uuid")
+            .bind(&t.chain)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(byok);
+    assert_eq!(calls, 1);
+
+    // Nhân viên / doanh nghiệp khác không xem được.
+    let mut other = Browser::new(&t.app);
+    other.signup("khac3@kenh.test").await;
+    let r = other.get(&url(&t.chain, "ai-key")).await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
+
+    // Xoá → về AI hệ thống (đang tắt).
+    let r = t.owner.delete(&url(&t.chain, "ai-key")).await;
+    assert!(r.body["key"].is_null());
+    let r = t
+        .owner
+        .post(
+            &url(&t.chain, "posts/ai-write"),
+            json!({ "brief": "khai trương" }),
+        )
+        .await;
+    assert_eq!(r.code(), "ai_unavailable");
 }

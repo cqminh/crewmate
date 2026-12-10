@@ -186,6 +186,17 @@ pub fn apps() -> Vec<Arc<dyn App>> {
     vec![Arc::new(ChannelsApp)]
 }
 
+/// 1 kênh đang nối, đủ để gọi Zernio thay doanh nghiệp. Key không bao giờ ra khỏi server.
+pub struct ChannelHandle {
+    pub channel_id: ChannelId,
+    pub key_id: ZernioKeyId,
+    /// Id tài khoản bên Zernio.
+    pub account_id: String,
+    pub platform: String,
+    pub name: String,
+    pub key: SecretString,
+}
+
 #[derive(Clone)]
 pub struct Channels(Arc<Inner>);
 
@@ -245,6 +256,54 @@ impl Channels {
         self.cipher()?
             .decrypt(purpose, sealed)
             .map_err(|e| ApiError::Internal(anyhow::anyhow!("giải mã {purpose}: {e}")))
+    }
+
+    /// Kênh đang nối của doanh nghiệp kèm key để gọi Zernio (cho Hộp thư khách, Đăng bài).
+    /// Không có / đã ngắt / không thuộc doanh nghiệp → `None`.
+    pub async fn handle(
+        &self,
+        chain_id: crewmate_kernel::ids::ChainId,
+        channel_id: ChannelId,
+    ) -> ApiResult<Option<ChannelHandle>> {
+        let row: Option<(ZernioKeyId, String, String, String, String)> = sqlx::query_as(
+            "SELECT c.key_id, c.account_id, c.platform, c.name, k.key_enc
+             FROM channels c JOIN zernio_keys k ON k.chain_id = c.chain_id AND k.id = c.key_id
+             WHERE c.chain_id = $1 AND c.id = $2 AND c.status <> 'disconnected'",
+        )
+        .bind(chain_id)
+        .bind(channel_id)
+        .fetch_optional(self.db())
+        .await?;
+        let Some((key_id, account_id, platform, name, sealed)) = row else {
+            return Ok(None);
+        };
+        Ok(Some(ChannelHandle {
+            channel_id,
+            key_id,
+            account_id,
+            platform,
+            name,
+            key: self.open(KEY_PURPOSE, &sealed)?,
+        }))
+    }
+
+    /// 1 key đang dùng được của doanh nghiệp (vd để tải ảnh lên trước khi đăng bài).
+    pub async fn any_key(
+        &self,
+        chain_id: crewmate_kernel::ids::ChainId,
+    ) -> ApiResult<Option<SecretString>> {
+        let sealed: Option<String> = sqlx::query_scalar(
+            "SELECT key_enc FROM zernio_keys WHERE chain_id = $1 AND status = 'ok' ORDER BY created_at LIMIT 1",
+        )
+        .bind(chain_id)
+        .fetch_optional(self.db())
+        .await?;
+        sealed.map(|s| self.open(KEY_PURPOSE, &s)).transpose()
+    }
+
+    /// Client Zernio gọi bằng 1 key.
+    pub fn api<'a>(&'a self, key: &'a SecretString) -> zernio::ZernioApi<'a> {
+        self.zernio().with_key(key.expose())
     }
 
     /// URL webhook của 1 key; `None` khi máy chủ chưa có địa chỉ https công khai.

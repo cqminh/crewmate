@@ -83,6 +83,10 @@ export function useChainEvents(chainId: string | undefined) {
     const refresh = () => invalidateThreads(queryClient, chainId);
     source.addEventListener("threads", refresh);
     source.addEventListener("resync", refresh);
+    // Hộp thư khách: tin mới / trạng thái cuộc trò chuyện đổi → đọc lại.
+    const refreshInbox = () => queryClient.invalidateQueries({ queryKey: ["chains", chainId, "conversations"] });
+    source.addEventListener("conversations", refreshInbox);
+    source.addEventListener("resync", refreshInbox);
     return () => source.close();
   }, [chainId, queryClient]);
 }

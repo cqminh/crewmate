@@ -8,9 +8,10 @@ import { chainQuery } from "@/lib/org";
 const TABS = [
   { key: "agents", label: "Agent", to: "/c/$chainId/agents" },
   { key: "knowledge", label: "Tri thức", to: "/c/$chainId/knowledge" },
+  { key: "ai-key", label: "Key AI riêng", to: "/c/$chainId/ai-key" },
 ] as const;
 
-/** Đầu trang chung của mục Agent: tiêu đề + tab Agent / Tri thức (tab hiện theo quyền menu). */
+/** Đầu trang chung của mục Agent: tiêu đề + tab Agent / Tri thức / Key AI riêng (tab hiện theo quyền). */
 export function AgentSectionHeader(props: {
   chainId: string;
   current: (typeof TABS)[number]["key"];
@@ -18,7 +19,8 @@ export function AgentSectionHeader(props: {
 }) {
   const navigate = useNavigate();
   const { data: chain } = useSuspenseQuery(chainQuery(props.chainId));
-  const tabs = TABS.filter((t) => chain.menus.some((m) => m.key === t.key));
+  // Key AI riêng: chỉ chủ doanh nghiệp (không phải menu phân quyền).
+  const tabs = TABS.filter((t) => (t.key === "ai-key" ? chain.me.is_owner : chain.menus.some((m) => m.key === t.key)));
   return (
     <div className="space-y-4">
       <PageHeader title="Agent" actions={props.actions} />

@@ -6,10 +6,12 @@
 //! - Thứ tự dùng: nhà cung cấp theo `position` (chính → dự phòng); trong 1 nhà cung cấp key xoay vòng (lâu chưa
 //!   dùng nhất trước). Lỗi tạm / sai key → [`Llm::chat`] thử key / nhà cung cấp kế tiếp.
 //! - Lấy LLM chỉ qua [`Ai::acquire`]: công tắc tổng tắt / không có key / hết hạn mức → [`Unavailable`];
-//!   agent khi đó không trả lời, việc chuyển cho người. BYOK sau này cũng đi qua đây.
+//!   agent khi đó không trả lời, việc chuyển cho người. Doanh nghiệp có key riêng (BYOK, `chain_ai_keys`)
+//!   thì chỉ dùng key đó, không theo công tắc tổng / hạn mức hệ thống (vẫn đếm, cột `ai_usage.byok`).
 //! - Mọi lượt gọi qua [`Llm::chat`] tự cộng vào `ai_usage` (chuỗi × chi nhánh × agent × tháng giờ VN) và
 //!   `ai_provider_usage` (nhà cung cấp × key × tháng).
 
+mod chain_key;
 mod handlers;
 pub mod llm;
 mod providers;
@@ -33,6 +35,7 @@ use sqlx::{PgExecutor, PgPool, migrate::Migrator};
 use utoipa::{OpenApi, ToSchema};
 use uuid::Uuid;
 
+pub use chain_key::{ChainAiKey, ChainAiKeyInput, ChainAiKeyView, ChainAiTestInput};
 pub use handlers::{
     AiSettingsInput, AiSettingsView, AiTestResult, ChainUsageReport, MonthUsage, UsageBreakdown,
     UsageTotals,
@@ -248,7 +251,7 @@ pub(crate) async fn load_settings<'e>(db: impl PgExecutor<'e>) -> sqlx::Result<S
 /// Tổng số lượt gọi LLM của cả hệ thống trong tháng này (giờ VN).
 pub(crate) async fn calls_this_month<'e>(db: impl PgExecutor<'e>) -> sqlx::Result<i64> {
     sqlx::query_scalar(concat!(
-        "SELECT coalesce(sum(calls), 0)::bigint FROM ai_usage WHERE month = ",
+        "SELECT coalesce(sum(calls), 0)::bigint FROM ai_usage WHERE NOT byok AND month = ",
         this_month!()
     ))
     .fetch_one(db)
@@ -269,6 +272,8 @@ pub(crate) struct EndpointRow {
 }
 
 struct Endpoint {
+    /// Key riêng của doanh nghiệp (BYOK): không ghi lượng dùng theo nhà cung cấp của hệ thống.
+    byok: bool,
     provider_id: Uuid,
     provider_name: String,
     key_id: Option<Uuid>,
@@ -367,6 +372,7 @@ impl Ai {
                 None => continue,
             };
             out.push(Endpoint {
+                byok: false,
                 client: self.client(kind, &r.base_url, &r.model, key),
                 provider_id: r.provider_id,
                 provider_name: r.provider_name,
@@ -383,8 +389,17 @@ impl Ai {
     }
 
     /// Cửa duy nhất để lấy LLM. Không dùng được → `Ok(Err(lý do))`: agent không gọi LLM, việc chuyển người.
+    /// Doanh nghiệp có key riêng đang bật → chỉ dùng key đó (không theo công tắc tổng / hạn mức hệ thống).
     pub async fn acquire(&self, scope: UsageScope) -> ApiResult<Result<Llm, Unavailable>> {
         let s = load_settings(self.db()).await?;
+        if let Some(own) = chain_key::endpoint(self, scope.chain_id).await? {
+            return Ok(own.map(|ep| Llm {
+                endpoints: vec![ep],
+                base_prompt: s.base_prompt,
+                scope,
+                db: self.db().clone(),
+            }));
+        }
         if !s.enabled {
             return Ok(Err(Unavailable::Disabled));
         }
@@ -433,6 +448,11 @@ struct Counts {
 }
 
 impl Llm {
+    /// Đang dùng key AI riêng của doanh nghiệp.
+    pub fn is_byok(&self) -> bool {
+        self.endpoints[0].byok
+    }
+
     /// Model của nhà cung cấp chính.
     pub fn model(&self) -> &str {
         &self.endpoints[0].model
@@ -471,36 +491,47 @@ impl Llm {
 
     /// Đếm 1 câu trả lời đã gửi (1 câu có thể cần nhiều lượt gọi LLM).
     pub async fn count_reply(&self) {
-        self.record(Counts {
-            replies: 1,
-            ..Counts::default()
-        })
+        self.record(
+            Counts {
+                replies: 1,
+                ..Counts::default()
+            },
+            self.is_byok(),
+        )
         .await;
     }
 
     async fn record_attempt(&self, ep: &Endpoint, result: &Result<ChatResponse, LlmError>) {
         let usage = result.as_ref().map(|r| r.usage).unwrap_or_default();
-        self.record(Counts {
-            calls: 1,
-            tokens_in: usage.tokens_in,
-            tokens_out: usage.tokens_out,
-            ..Counts::default()
-        })
+        self.record(
+            Counts {
+                calls: 1,
+                tokens_in: usage.tokens_in,
+                tokens_out: usage.tokens_out,
+                ..Counts::default()
+            },
+            ep.byok,
+        )
         .await;
         let error = result.as_ref().err().map(|e| e.to_string());
-        if let Err(e) = record_endpoint_usage(&self.db, ep, usage, error.as_deref()).await {
+        let r = if ep.byok {
+            chain_key::record_use(&self.db, self.scope.chain_id, error.as_deref()).await
+        } else {
+            record_endpoint_usage(&self.db, ep, usage, error.as_deref()).await
+        };
+        if let Err(e) = r {
             tracing::warn!(error = ?e, "không ghi được lượng dùng theo key");
         }
     }
 
     /// Lỗi ghi lượng dùng không làm hỏng câu trả lời, chỉ ghi log.
-    async fn record(&self, c: Counts) {
+    async fn record(&self, c: Counts, byok: bool) {
         let r = sqlx::query(concat!(
-            "INSERT INTO ai_usage (chain_id, branch_id, agent_member_id, is_test, month, replies, calls, tokens_in, tokens_out)
-             VALUES ($1, $2, $3, $8, ",
+            "INSERT INTO ai_usage (chain_id, branch_id, agent_member_id, is_test, byok, month, replies, calls, tokens_in, tokens_out)
+             VALUES ($1, $2, $3, $8, $9, ",
             this_month!(),
             ", $4, $5, $6, $7)
-             ON CONFLICT (chain_id, branch_id, agent_member_id, month, is_test) DO UPDATE SET
+             ON CONFLICT (chain_id, branch_id, agent_member_id, month, is_test, byok) DO UPDATE SET
                  replies = ai_usage.replies + EXCLUDED.replies,
                  calls = ai_usage.calls + EXCLUDED.calls,
                  tokens_in = ai_usage.tokens_in + EXCLUDED.tokens_in,
@@ -514,6 +545,7 @@ impl Llm {
         .bind(c.tokens_in.max(0))
         .bind(c.tokens_out.max(0))
         .bind(self.scope.is_test)
+        .bind(byok)
         .execute(&self.db)
         .await;
         if let Err(e) = r {
@@ -614,6 +646,18 @@ where
             Access::Chain,
             get(handlers::chain_usage),
         )
+        .route(
+            "/chains/{chain_id}/ai-key",
+            Access::Chain,
+            get(chain_key::get_key)
+                .put(chain_key::save_key)
+                .delete(chain_key::delete_key),
+        )
+        .route(
+            "/chains/{chain_id}/ai-key/test",
+            Access::Chain,
+            post(chain_key::test_key),
+        )
 }
 
 #[derive(OpenApi)]
@@ -632,6 +676,10 @@ where
         providers::delete_key,
         report::usage_report,
         handlers::chain_usage,
+        chain_key::get_key,
+        chain_key::save_key,
+        chain_key::delete_key,
+        chain_key::test_key,
     ),
     tags((name = "ai", description = "AI của hệ thống, lượng dùng AI"))
 )]

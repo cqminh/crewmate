@@ -2644,6 +2644,253 @@
         }
       }
     },
+    "/api/chains/{chain_id}/ai-key": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Key AI riêng của doanh nghiệp (chỉ chủ doanh nghiệp).",
+        "operationId": "chain_ai_key_get",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChainAiKeyView"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Lưu key AI riêng (chỉ chủ doanh nghiệp, cần xác nhận lại mật khẩu). Ghi nhật ký (không ghi key).",
+        "operationId": "chain_ai_key_save",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChainAiKeyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChainAiKeyView"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`owner_only` / `reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`encryption_unavailable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Xoá key AI riêng → doanh nghiệp dùng lại AI của hệ thống (chỉ chủ, cần xác nhận lại mật khẩu).",
+        "operationId": "chain_ai_key_delete",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChainAiKeyView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`owner_only` / `reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/ai-key/test": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Thử key trước khi lưu (hoặc key đang lưu khi để trống). Không tính vào lượng dùng.",
+        "operationId": "chain_ai_key_test",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChainAiTestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiTestResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/chains/{chain_id}/apps": {
       "get": {
         "tags": [
@@ -3685,6 +3932,584 @@
         }
       }
     },
+    "/api/chains/{chain_id}/conversations": {
+      "get": {
+        "tags": [
+          "inbox"
+        ],
+        "summary": "Danh sách cuộc trò chuyện, mới nhất trước.",
+        "operationId": "conversations_list",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "`open` (mặc định) / `done` / `all`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ChannelId"
+            }
+          },
+          {
+            "name": "attention",
+            "in": "query",
+            "description": "Chỉ cuộc cần người xem (agent chuyển người / có nháp chờ duyệt).",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationsPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/conversations/{conversation_id}": {
+      "get": {
+        "tags": [
+          "inbox"
+        ],
+        "summary": "1 cuộc trò chuyện + tin (200 tin gần nhất).",
+        "operationId": "conversation_get",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ConversationId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "inbox"
+        ],
+        "summary": "Đổi trạng thái: xong / mở lại, dừng / bật agent ở cuộc này, bỏ cờ \"Cần người\".",
+        "operationId": "conversation_update",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ConversationId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/conversations/{conversation_id}/messages": {
+      "post": {
+        "tags": [
+          "inbox"
+        ],
+        "summary": "Trả lời (tin nhắn riêng / trả lời công khai dưới bình luận). Người trả lời tay → agent dừng ở cuộc này.",
+        "operationId": "conversation_send",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ConversationId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`window_closed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/conversations/{conversation_id}/messages/{message_id}/approve": {
+      "post": {
+        "tags": [
+          "inbox"
+        ],
+        "summary": "Duyệt nháp của agent (sửa được) rồi gửi. Ngoài 24 giờ: gửi bằng thẻ người thật (người đã duyệt).",
+        "operationId": "conversation_approve",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ConversationId"
+            }
+          },
+          {
+            "name": "message_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ConversationMessageId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`window_closed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/conversations/{conversation_id}/messages/{message_id}/discard": {
+      "post": {
+        "tags": [
+          "inbox"
+        ],
+        "summary": "Bỏ nháp của agent.",
+        "operationId": "conversation_discard",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ConversationId"
+            }
+          },
+          {
+            "name": "message_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ConversationMessageId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/conversations/{conversation_id}/private-reply": {
+      "post": {
+        "tags": [
+          "inbox"
+        ],
+        "summary": "Nhắn riêng cho người bình luận (Facebook / Instagram, 1 lần / bình luận, trong 7 ngày).",
+        "operationId": "conversation_private_reply",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ConversationId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`not_comment` / `already_replied` / `window_closed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/conversations/{conversation_id}/read": {
+      "post": {
+        "tags": [
+          "inbox"
+        ],
+        "summary": "Đánh dấu đã đọc.",
+        "operationId": "conversation_read",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ConversationId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/chains/{chain_id}/events": {
       "get": {
         "tags": [
@@ -3716,6 +4541,130 @@
             }
           },
           "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/inbox/agents": {
+      "get": {
+        "tags": [
+          "inbox"
+        ],
+        "summary": "Agent trả lời từng kênh.",
+        "operationId": "inbox_agents",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxAgentsPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/inbox/agents/{channel_id}": {
+      "put": {
+        "tags": [
+          "inbox"
+        ],
+        "summary": "Giao / gỡ agent trả lời tin nhắn của 1 kênh (chỉ chủ doanh nghiệp). Ghi nhật ký.",
+        "operationId": "inbox_set_channel_agent",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "channel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChannelId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChannelAgentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxAgentsPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`owner_only`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
             "content": {
               "application/json": {
                 "schema": {
@@ -4983,6 +5932,392 @@
             }
           },
           "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/posts": {
+      "get": {
+        "tags": [
+          "posts"
+        ],
+        "summary": "Bài đã đăng / hẹn giờ, mới nhất trước, kèm kênh đăng được.",
+        "operationId": "posts_list",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostsPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "posts"
+        ],
+        "summary": "Đăng bài lên các kênh đã chọn (ngay hoặc hẹn giờ). Gửi lại cùng `client_id` → trả bài đã có.",
+        "operationId": "posts_create",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePostInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostView"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/posts/ai-write": {
+      "post": {
+        "tags": [
+          "posts"
+        ],
+        "summary": "AI viết giúp nội dung bài từ vài ý (hoặc viết lại bài đang soạn). Tính vào lượng dùng AI của doanh nghiệp.",
+        "operationId": "posts_ai_write",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiWriteInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiWriteResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`ai_unavailable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/posts/media": {
+      "post": {
+        "tags": [
+          "posts"
+        ],
+        "summary": "Tải 1 ảnh / video lên kho của Zernio (thân request = nội dung tệp, `Content-Type` = loại tệp).",
+        "operationId": "posts_upload",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Nội dung tệp",
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`no_key`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`upload_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/posts/{post_id}": {
+      "delete": {
+        "tags": [
+          "posts"
+        ],
+        "summary": "Huỷ bài hẹn giờ (chưa đăng). Bài đã đăng thì xoá trên mạng xã hội.",
+        "operationId": "posts_cancel",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PostId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostView"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`not_scheduled`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`zernio_unreachable`",
             "content": {
               "application/json": {
                 "schema": {
@@ -7045,6 +8380,41 @@
           }
         }
       },
+      "AgentOption": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/MemberId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "`active` / `paused`."
+          }
+        }
+      },
+      "AgentRef": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/MemberId"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "AgentRunPage": {
         "type": "object",
         "required": [
@@ -7701,6 +9071,36 @@
           }
         }
       },
+      "AiWriteInput": {
+        "type": "object",
+        "required": [
+          "brief"
+        ],
+        "properties": {
+          "brief": {
+            "type": "string",
+            "description": "Ý chính của bài (sản phẩm, dịp, ưu đãi…)."
+          },
+          "draft": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Bài đang soạn (để AI viết lại / sửa)."
+          }
+        }
+      },
+      "AiWriteResult": {
+        "type": "object",
+        "required": [
+          "content"
+        ],
+        "properties": {
+          "content": {
+            "type": "string"
+          }
+        }
+      },
       "AppManifest": {
         "type": "object",
         "required": [
@@ -7758,6 +9158,18 @@
           "not_installed"
         ]
       },
+      "ApproveInput": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Sửa nháp trước khi gửi; trống = gửi nguyên nháp."
+          }
+        }
+      },
       "AppsChanged": {
         "type": "object",
         "description": "Kết quả cài: các app vừa được bật (gồm app phụ thuộc cài kèm), theo thứ tự cài.",
@@ -7781,6 +9193,21 @@
         "properties": {
           "member_id": {
             "$ref": "#/components/schemas/MemberId"
+          }
+        }
+      },
+      "AttachmentView": {
+        "type": "object",
+        "required": [
+          "type",
+          "url"
+        ],
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
           }
         }
       },
@@ -7887,6 +9314,160 @@
           "customer_care",
           "operations"
         ]
+      },
+      "ChainAiKey": {
+        "type": "object",
+        "required": [
+          "kind",
+          "base_url",
+          "model",
+          "key_hint",
+          "enabled",
+          "updated_at"
+        ],
+        "properties": {
+          "base_url": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "key_hint": {
+            "type": "string",
+            "description": "4 ký tự cuối của key."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Provider"
+          },
+          "last_error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Lỗi gần nhất khi gọi bằng key này (đã cắt ngắn, không chứa key)."
+          },
+          "last_error_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "last_used_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "model": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ChainAiKeyInput": {
+        "type": "object",
+        "required": [
+          "kind",
+          "model",
+          "enabled"
+        ],
+        "properties": {
+          "api_key": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SecretString",
+                "description": "Trống = giữ key đang lưu (bắt buộc khi chưa có key hoặc đổi loại nhà cung cấp)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "base_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Chỉ dùng với \"Tương thích OpenAI\"; loại khác luôn dùng địa chỉ chính thức."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Provider"
+          },
+          "model": {
+            "type": "string"
+          }
+        }
+      },
+      "ChainAiKeyView": {
+        "type": "object",
+        "required": [
+          "kinds",
+          "encryption_ready"
+        ],
+        "properties": {
+          "encryption_ready": {
+            "type": "boolean",
+            "description": "Máy chủ có khoá mã hoá để lưu key chưa."
+          },
+          "key": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ChainAiKey",
+                "description": "`None` = chưa nhập key riêng (dùng AI của hệ thống)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiProviderKind"
+            },
+            "description": "Các loại nhà cung cấp chọn được, kèm địa chỉ / model gợi ý."
+          }
+        }
+      },
+      "ChainAiTestInput": {
+        "type": "object",
+        "required": [
+          "kind",
+          "model"
+        ],
+        "properties": {
+          "api_key": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SecretString",
+                "description": "Trống = thử bằng key đang lưu."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "base_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Provider"
+          },
+          "model": {
+            "type": "string"
+          }
+        }
       },
       "ChainAppView": {
         "type": "object",
@@ -8162,6 +9743,57 @@
           }
         }
       },
+      "ChannelAgentInput": {
+        "type": "object",
+        "properties": {
+          "agent_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MemberId",
+                "description": "`null` = không agent nào trả lời kênh này."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ChannelAgentView": {
+        "type": "object",
+        "required": [
+          "channel_id",
+          "channel_name",
+          "platform"
+        ],
+        "properties": {
+          "agent_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MemberId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agent_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "channel_id": {
+            "$ref": "#/components/schemas/ChannelId"
+          },
+          "channel_name": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          }
+        }
+      },
       "ChannelId": {
         "type": "string",
         "format": "uuid",
@@ -8295,6 +9927,295 @@
           }
         }
       },
+      "ConversationDetail": {
+        "type": "object",
+        "required": [
+          "conversation",
+          "window",
+          "can_reply",
+          "private_replied",
+          "messages"
+        ],
+        "properties": {
+          "agent": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AgentRef",
+                "description": "Agent phụ trách kênh (nếu có)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bot_paused_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "can_reply": {
+            "type": "boolean",
+            "description": "Người đang xem được trả lời (quyền sửa Hộp thư khách)."
+          },
+          "conversation": {
+            "$ref": "#/components/schemas/ConversationView"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConversationMessage"
+            }
+          },
+          "needs_human_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "post_text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "post_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "private_replied": {
+            "type": "boolean",
+            "description": "Bình luận: đã nhắn riêng cho người bình luận (Meta chỉ cho 1 lần)."
+          },
+          "window": {
+            "$ref": "#/components/schemas/ReplyWindow"
+          }
+        }
+      },
+      "ConversationId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "1 cuộc trò chuyện với khách."
+      },
+      "ConversationMessage": {
+        "type": "object",
+        "required": [
+          "id",
+          "direction",
+          "author",
+          "kind",
+          "attachments",
+          "status",
+          "human_agent",
+          "created_at"
+        ],
+        "properties": {
+          "approved_by_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttachmentView"
+            }
+          },
+          "author": {
+            "type": "string",
+            "description": "`customer` / `member` / `agent` / `page`."
+          },
+          "author_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "direction": {
+            "type": "string",
+            "description": "`in` = khách gửi, `out` = trang gửi."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "human_agent": {
+            "type": "boolean"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ConversationMessageId"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`message` hoặc `private_reply` (nhắn riêng cho người bình luận)."
+          },
+          "status": {
+            "type": "string",
+            "description": "`received` / `draft` / `sending` / `sent` / `failed` / `discarded`."
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ConversationMessageId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "1 tin trong cuộc trò chuyện."
+      },
+      "ConversationPatch": {
+        "type": "object",
+        "properties": {
+          "bot_paused": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "`false` = cho agent trả lời tiếp ở cuộc này."
+          },
+          "needs_human": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "`false` = đã xem, bỏ cờ \"Cần người\"."
+          },
+          "status": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ConversationStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ConversationStatus": {
+        "type": "string",
+        "enum": [
+          "open",
+          "done"
+        ]
+      },
+      "ConversationView": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "channel_id",
+          "channel_name",
+          "platform",
+          "unread",
+          "status",
+          "last_message_at",
+          "bot_paused",
+          "needs_human",
+          "has_draft"
+        ],
+        "properties": {
+          "bot_paused": {
+            "type": "boolean",
+            "description": "Agent đang dừng ở cuộc này."
+          },
+          "channel_id": {
+            "$ref": "#/components/schemas/ChannelId"
+          },
+          "channel_name": {
+            "type": "string"
+          },
+          "contact_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "has_draft": {
+            "type": "boolean",
+            "description": "Có nháp của agent chờ duyệt."
+          },
+          "id": {
+            "$ref": "#/components/schemas/ConversationId"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`dm` = tin nhắn riêng, `comment` = bình luận dưới bài."
+          },
+          "last_customer_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "last_message_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "needs_human": {
+            "type": "boolean",
+            "description": "Agent chuyển người / lỗi: cần người xem."
+          },
+          "platform": {
+            "type": "string"
+          },
+          "preview": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "description": "`open` / `done`."
+          },
+          "unread": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ConversationsPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "unread_total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConversationView"
+            }
+          },
+          "next_before": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Trang sau: gửi lại làm `before`."
+          },
+          "unread_total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Tổng số tin chưa đọc (mọi cuộc đang mở)."
+          }
+        }
+      },
       "CreateAgentInput": {
         "type": "object",
         "required": [
@@ -8383,6 +10304,44 @@
             "items": {
               "$ref": "#/components/schemas/Permission"
             }
+          }
+        }
+      },
+      "CreatePostInput": {
+        "type": "object",
+        "required": [
+          "client_id",
+          "content",
+          "channel_ids"
+        ],
+        "properties": {
+          "channel_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelId"
+            }
+          },
+          "client_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id do web sinh: gửi lại cùng id không đăng 2 lần."
+          },
+          "content": {
+            "type": "string"
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MediaItem"
+            }
+          },
+          "scheduled_for": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Trống = đăng ngay."
           }
         }
       },
@@ -8625,6 +10584,32 @@
           },
           "version": {
             "type": "string"
+          }
+        }
+      },
+      "InboxAgentsPage": {
+        "type": "object",
+        "required": [
+          "channels",
+          "agents",
+          "can_manage"
+        ],
+        "properties": {
+          "agents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentOption"
+            },
+            "description": "Agent trả lời tin nhắn được (mẫu có nguồn \"tin nhắn khách\")."
+          },
+          "can_manage": {
+            "type": "boolean"
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelAgentView"
+            }
           }
         }
       },
@@ -8917,6 +10902,22 @@
         "properties": {
           "user": {
             "$ref": "#/components/schemas/UserView"
+          }
+        }
+      },
+      "MediaItem": {
+        "type": "object",
+        "required": [
+          "type",
+          "url"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "`image` / `video`."
+          },
+          "url": {
+            "type": "string"
           }
         }
       },
@@ -9380,6 +11381,157 @@
           }
         }
       },
+      "PostChannel": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "platform",
+          "needs_media"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ChannelId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "needs_media": {
+            "type": "boolean",
+            "description": "Instagram: bắt buộc có ảnh / video."
+          },
+          "platform": {
+            "type": "string"
+          }
+        }
+      },
+      "PostId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "1 bài đăng."
+      },
+      "PostTargetView": {
+        "type": "object",
+        "required": [
+          "channel_id",
+          "channel_name",
+          "platform",
+          "status"
+        ],
+        "properties": {
+          "channel_id": {
+            "$ref": "#/components/schemas/ChannelId"
+          },
+          "channel_name": {
+            "type": "string"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "platform": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "`publishing` / `scheduled` / `published` / `failed` / `cancelled`."
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Link bài trên mạng xã hội (khi đã đăng)."
+          }
+        }
+      },
+      "PostView": {
+        "type": "object",
+        "required": [
+          "id",
+          "content",
+          "media",
+          "status",
+          "created_at",
+          "targets"
+        ],
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/PostId"
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MediaItem"
+            }
+          },
+          "scheduled_for": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "description": "`publishing` / `scheduled` / `published` / `partial` / `failed` / `cancelled`."
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PostTargetView"
+            }
+          }
+        }
+      },
+      "PostsPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "channels",
+          "can_edit"
+        ],
+        "properties": {
+          "can_edit": {
+            "type": "boolean"
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PostChannel"
+            },
+            "description": "Kênh đăng được."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PostView"
+            }
+          },
+          "next_before": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "Provider": {
         "type": "string",
         "enum": [
@@ -9430,6 +11582,15 @@
             "type": "string"
           }
         }
+      },
+      "ReplyWindow": {
+        "type": "string",
+        "description": "Còn nhắn cho khách được không (Messenger / Instagram tính từ tin cuối của khách).",
+        "enum": [
+          "open",
+          "human_only",
+          "closed"
+        ]
       },
       "ResendCodeInput": {
         "type": "object",
@@ -9740,6 +11901,23 @@
         "type": "string",
         "format": "password",
         "description": "Chuỗi bí mật. Đọc giá trị thật bằng [`SecretString::expose`] — chỉ ở đúng chỗ cần dùng."
+      },
+      "SendInput": {
+        "type": "object",
+        "required": [
+          "client_id",
+          "text"
+        ],
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id do web sinh (uuid): gửi lại cùng id không gửi 2 lần."
+          },
+          "text": {
+            "type": "string"
+          }
+        }
       },
       "SentInvitation": {
         "type": "object",
@@ -10460,6 +12638,14 @@
     {
       "name": "channels",
       "description": "Kênh kết nối: mạng xã hội qua Zernio"
+    },
+    {
+      "name": "inbox",
+      "description": "Hộp thư khách: tin nhắn, bình luận, agent trả lời"
+    },
+    {
+      "name": "posts",
+      "description": "Đăng bài lên mạng xã hội"
     },
     {
       "name": "admin",

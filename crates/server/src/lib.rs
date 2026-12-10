@@ -15,11 +15,13 @@ use crewmate_ai::Ai;
 use crewmate_apps::Catalog;
 use crewmate_channels::Channels;
 use crewmate_identity::{Access, ApiRouter, Identity, RouteInfo, resolve_principal};
+use crewmate_inbox::Inbox;
 use crewmate_kernel::{
     ApiError, ApiResult, Config, db, error::ErrorBody, events::Bus, http::ClientInfo,
 };
 use crewmate_knowledge::Knowledge;
 use crewmate_org::{Org, resolve_chain};
+use crewmate_posts::Posts;
 use crewmate_threads::Threads;
 use serde::Serialize;
 use sqlx::{PgPool, migrate::Migrator};
@@ -48,6 +50,8 @@ pub struct AppState {
     pub agents: Agents,
     pub threads: Threads,
     pub channels: Channels,
+    pub inbox: Inbox,
+    pub posts: Posts,
 }
 
 /// Mọi app + ngách của hệ thống. Thêm app = 1 dòng ở đây. Danh mục sai (thiếu app phụ thuộc,
@@ -63,7 +67,9 @@ pub fn catalog_with(extra: Vec<Arc<dyn crewmate_apps::App>>) -> Catalog {
         crewmate_org::core_apps::apps(),
         crewmate_agents::apps(),
         crewmate_knowledge::apps(),
+        crewmate_inbox::apps(),
         crewmate_channels::apps(),
+        crewmate_posts::apps(),
         crewmate_org::core_apps::trailing_apps(),
         crewmate_commerce::apps(),
         extra,
@@ -86,22 +92,60 @@ impl AppState {
     pub fn with_catalog(db: PgPool, config: Config, identity: Identity, catalog: Catalog) -> Self {
         let catalog = Arc::new(catalog);
         let threads = Threads::new(db.clone(), Bus::new());
+        let channels = Channels::new(db.clone(), &config);
+        let ai = Ai::new(db.clone(), &config);
+        let agents = Agents::new(db.clone(), catalog.clone(), threads.clone());
         Self {
+            inbox: Inbox::new(
+                db.clone(),
+                channels.clone(),
+                agents.clone(),
+                ai.clone(),
+                threads.bus().clone(),
+            ),
+            posts: Posts::new(db.clone(), channels.clone(), ai.clone()),
             org: Org::new(
                 db.clone(),
                 identity.mailer().clone(),
                 identity.app_url().map(str::to_owned),
                 catalog.clone(),
             ),
-            agents: Agents::new(db.clone(), catalog, threads.clone()),
+            agents,
             threads,
             knowledge: Knowledge::new(db.clone()),
-            channels: Channels::new(db.clone(), &config),
-            ai: Ai::new(db.clone(), &config),
+            channels,
+            ai,
             db,
             config: Arc::new(config),
             identity,
         }
+    }
+}
+
+impl AppState {
+    /// Dựng lại Hộp thư khách / Đăng bài sau khi thay `channels`, `ai` hay `agents` (test dùng Zernio / LLM giả).
+    pub fn rewire(mut self) -> Self {
+        self.inbox = Inbox::new(
+            self.db.clone(),
+            self.channels.clone(),
+            self.agents.clone(),
+            self.ai.clone(),
+            self.threads.bus().clone(),
+        );
+        self.posts = Posts::new(self.db.clone(), self.channels.clone(), self.ai.clone());
+        self
+    }
+}
+
+impl FromRef<AppState> for Inbox {
+    fn from_ref(state: &AppState) -> Self {
+        state.inbox.clone()
+    }
+}
+
+impl FromRef<AppState> for Posts {
+    fn from_ref(state: &AppState) -> Self {
+        state.posts.clone()
     }
 }
 
@@ -148,7 +192,7 @@ impl FromRef<AppState> for Org {
 }
 
 /// Migration của mọi crate, theo thứ tự phụ thuộc.
-pub fn migrators() -> [&'static Migrator; 9] {
+pub fn migrators() -> [&'static Migrator; 11] {
     [
         &db::MIGRATOR,
         &crewmate_audit::MIGRATOR,
@@ -159,6 +203,8 @@ pub fn migrators() -> [&'static Migrator; 9] {
         &crewmate_threads::MIGRATOR,
         &crewmate_agents::MIGRATOR,
         &crewmate_channels::MIGRATOR,
+        &crewmate_inbox::MIGRATOR,
+        &crewmate_posts::MIGRATOR,
     ]
 }
 
@@ -174,16 +220,27 @@ pub async fn migrate(pool: &PgPool) -> anyhow::Result<()> {
 )]
 struct ApiDoc;
 
+/// Tài liệu OpenAPI của từng crate (gộp lại ở `openapi`; test kiểm tên schema không trùng giữa các crate).
+pub fn openapi_parts() -> Vec<utoipa::openapi::OpenApi> {
+    vec![
+        ApiDoc::openapi(),
+        crewmate_identity::ApiDoc::openapi(),
+        crewmate_org::ApiDoc::openapi(),
+        crewmate_knowledge::ApiDoc::openapi(),
+        crewmate_ai::ApiDoc::openapi(),
+        crewmate_agents::ApiDoc::openapi(),
+        crewmate_threads::ApiDoc::openapi(),
+        crewmate_channels::ApiDoc::openapi(),
+        crewmate_inbox::ApiDoc::openapi(),
+        crewmate_posts::ApiDoc::openapi(),
+        crewmate_admin::ApiDoc::openapi(),
+    ]
+}
+
 pub fn openapi() -> utoipa::openapi::OpenApi {
-    ApiDoc::openapi()
-        .merge_from(crewmate_identity::ApiDoc::openapi())
-        .merge_from(crewmate_org::ApiDoc::openapi())
-        .merge_from(crewmate_knowledge::ApiDoc::openapi())
-        .merge_from(crewmate_ai::ApiDoc::openapi())
-        .merge_from(crewmate_agents::ApiDoc::openapi())
-        .merge_from(crewmate_threads::ApiDoc::openapi())
-        .merge_from(crewmate_channels::ApiDoc::openapi())
-        .merge_from(crewmate_admin::ApiDoc::openapi())
+    let mut parts = openapi_parts().into_iter();
+    let first = parts.next().expect("có ít nhất ApiDoc gốc");
+    parts.fold(first, |doc, part| doc.merge_from(part))
 }
 
 pub fn openapi_json() -> String {
@@ -208,6 +265,8 @@ fn api_routes() -> ApiRouter<AppState> {
         .merge(crewmate_agents::routes())
         .merge(crewmate_threads::routes())
         .merge(crewmate_channels::routes())
+        .merge(crewmate_inbox::routes())
+        .merge(crewmate_posts::routes())
         .merge(crewmate_admin::routes())
 }
 

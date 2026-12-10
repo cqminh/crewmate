@@ -24,6 +24,8 @@ import {
   UserCog,
   Users,
   type LucideIcon,
+  Megaphone,
+  MessagesSquare,
 } from "lucide-react";
 import { api, ensureOk } from "@/api/client";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -79,10 +81,22 @@ const PAGES = {
   knowledge: "/c/$chainId/knowledge",
   branches: "/c/$chainId/branches",
   channels: "/c/$chainId/channels",
+  conversations: "/c/$chainId/conversations",
+  posts: "/c/$chainId/posts",
 } as const;
 
 /** Menu của app lõi: xếp vào nhóm "Quản lý", menu app nghiệp vụ vào nhóm "Kinh doanh". */
-const CORE_MENUS = new Set(["branches", "team", "agents", "knowledge", "channels", "apps", "settings"]);
+const CORE_MENUS = new Set([
+  "branches",
+  "team",
+  "agents",
+  "knowledge",
+  "conversations",
+  "channels",
+  "posts",
+  "apps",
+  "settings",
+]);
 
 const ICONS: Record<string, LucideIcon> = {
   branches: MapPin,
@@ -90,6 +104,8 @@ const ICONS: Record<string, LucideIcon> = {
   agents: Bot,
   knowledge: BookOpen,
   channels: Plug,
+  conversations: MessagesSquare,
+  posts: Megaphone,
   apps: LayoutGrid,
   settings: Settings,
   products: Package,
@@ -117,7 +133,10 @@ function chainNav(chain: ChainDetail, unread: number): NavGroup[] {
       core.push({
         ...item(hasAgents ? "agents" : "knowledge", "Agent"),
         icon: Bot,
-        also: hasAgents && hasKnowledge ? [{ to: PAGES.knowledge, params: { chainId } }] : undefined,
+        also: [
+          ...(hasAgents && hasKnowledge ? [{ to: PAGES.knowledge, params: { chainId } }] : []),
+          { to: "/c/$chainId/ai-key", params: { chainId } },
+        ],
       });
       continue;
     }

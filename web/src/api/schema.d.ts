@@ -674,6 +674,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chains/{chain_id}/ai-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Key AI riêng của doanh nghiệp (chỉ chủ doanh nghiệp). */
+        get: operations["chain_ai_key_get"];
+        /** Lưu key AI riêng (chỉ chủ doanh nghiệp, cần xác nhận lại mật khẩu). Ghi nhật ký (không ghi key). */
+        put: operations["chain_ai_key_save"];
+        post?: never;
+        /** Xoá key AI riêng → doanh nghiệp dùng lại AI của hệ thống (chỉ chủ, cần xác nhận lại mật khẩu). */
+        delete: operations["chain_ai_key_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/ai-key/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Thử key trước khi lưu (hoặc key đang lưu khi để trống). Không tính vào lượng dùng. */
+        post: operations["chain_ai_key_test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chains/{chain_id}/apps": {
         parameters: {
             query?: never;
@@ -902,6 +938,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chains/{chain_id}/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách cuộc trò chuyện, mới nhất trước. */
+        get: operations["conversations_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/conversations/{conversation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 1 cuộc trò chuyện + tin (200 tin gần nhất). */
+        get: operations["conversation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Đổi trạng thái: xong / mở lại, dừng / bật agent ở cuộc này, bỏ cờ "Cần người". */
+        patch: operations["conversation_update"];
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/conversations/{conversation_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trả lời (tin nhắn riêng / trả lời công khai dưới bình luận). Người trả lời tay → agent dừng ở cuộc này. */
+        post: operations["conversation_send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/conversations/{conversation_id}/messages/{message_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duyệt nháp của agent (sửa được) rồi gửi. Ngoài 24 giờ: gửi bằng thẻ người thật (người đã duyệt). */
+        post: operations["conversation_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/conversations/{conversation_id}/messages/{message_id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bỏ nháp của agent. */
+        post: operations["conversation_discard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/conversations/{conversation_id}/private-reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Nhắn riêng cho người bình luận (Facebook / Instagram, 1 lần / bình luận, trong 7 ngày). */
+        post: operations["conversation_private_reply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/conversations/{conversation_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Đánh dấu đã đọc. */
+        post: operations["conversation_read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chains/{chain_id}/events": {
         parameters: {
             query?: never;
@@ -912,6 +1068,40 @@ export interface paths {
         /** Tín hiệu thời gian thực (SSE). Sự kiện `threads` (data = id luồng) khi Hộp thư nội bộ đổi. */
         get: operations["stream"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/inbox/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Agent trả lời từng kênh. */
+        get: operations["inbox_agents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/inbox/agents/{channel_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Giao / gỡ agent trả lời tin nhắn của 1 kênh (chỉ chủ doanh nghiệp). Ghi nhật ký. */
+        put: operations["inbox_set_channel_agent"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1097,6 +1287,75 @@ export interface paths {
         head?: never;
         /** Đổi phạm vi chi nhánh + quyền menu của thành viên (chỉ chủ chuỗi). Có hiệu lực ngay ở request tiếp theo. */
         patch: operations["update_member"];
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bài đã đăng / hẹn giờ, mới nhất trước, kèm kênh đăng được. */
+        get: operations["posts_list"];
+        put?: never;
+        /** Đăng bài lên các kênh đã chọn (ngay hoặc hẹn giờ). Gửi lại cùng `client_id` → trả bài đã có. */
+        post: operations["posts_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/posts/ai-write": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** AI viết giúp nội dung bài từ vài ý (hoặc viết lại bài đang soạn). Tính vào lượng dùng AI của doanh nghiệp. */
+        post: operations["posts_ai_write"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/posts/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tải 1 ảnh / video lên kho của Zernio (thân request = nội dung tệp, `Content-Type` = loại tệp). */
+        post: operations["posts_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/posts/{post_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Huỷ bài hẹn giờ (chưa đăng). Bài đã đăng thì xoá trên mạng xã hội. */
+        delete: operations["posts_cancel"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/chains/{chain_id}/roles": {
@@ -1666,6 +1925,16 @@ export interface components {
             permissions: components["schemas"]["Permission"][];
             supervisor_id?: components["schemas"]["MemberId"] | null;
         };
+        AgentOption: {
+            id: components["schemas"]["MemberId"];
+            name: string;
+            /** @description `active` / `paused`. */
+            status: string;
+        };
+        AgentRef: {
+            id: components["schemas"]["MemberId"];
+            name: string;
+        };
         AgentRunPage: {
             next_before?: components["schemas"]["RunId"] | null;
             runs: components["schemas"]["RunView"][];
@@ -1868,6 +2137,15 @@ export interface components {
             /** @description Câu LLM trả lời (đã cắt ngắn). */
             reply?: string | null;
         };
+        AiWriteInput: {
+            /** @description Ý chính của bài (sản phẩm, dịp, ưu đãi…). */
+            brief: string;
+            /** @description Bài đang soạn (để AI viết lại / sửa). */
+            draft?: string | null;
+        };
+        AiWriteResult: {
+            content: string;
+        };
         AppManifest: {
             category: components["schemas"]["Category"];
             /** @description App lõi: luôn bật, không gỡ được. */
@@ -1884,12 +2162,20 @@ export interface components {
         };
         /** @enum {string} */
         AppStatus: "enabled" | "disabled" | "not_installed";
+        ApproveInput: {
+            /** @description Sửa nháp trước khi gửi; trống = gửi nguyên nháp. */
+            text?: string | null;
+        };
         /** @description Kết quả cài: các app vừa được bật (gồm app phụ thuộc cài kèm), theo thứ tự cài. */
         AppsChanged: {
             enabled: string[];
         };
         AssignInput: {
             member_id: components["schemas"]["MemberId"];
+        };
+        AttachmentView: {
+            type: string;
+            url: string;
         };
         /**
          * @description Mức tự chủ của agent. Thứ tự: `Off` < `Draft` < `Auto`.
@@ -1926,6 +2212,43 @@ export interface components {
          * @enum {string}
          */
         Category: "core" | "sales" | "booking" | "customer_care" | "operations";
+        ChainAiKey: {
+            base_url: string;
+            enabled: boolean;
+            /** @description 4 ký tự cuối của key. */
+            key_hint: string;
+            kind: components["schemas"]["Provider"];
+            /** @description Lỗi gần nhất khi gọi bằng key này (đã cắt ngắn, không chứa key). */
+            last_error?: string | null;
+            /** Format: date-time */
+            last_error_at?: string | null;
+            /** Format: date-time */
+            last_used_at?: string | null;
+            model: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ChainAiKeyInput: {
+            api_key?: components["schemas"]["SecretString"] | null;
+            /** @description Chỉ dùng với "Tương thích OpenAI"; loại khác luôn dùng địa chỉ chính thức. */
+            base_url?: string | null;
+            enabled: boolean;
+            kind: components["schemas"]["Provider"];
+            model: string;
+        };
+        ChainAiKeyView: {
+            /** @description Máy chủ có khoá mã hoá để lưu key chưa. */
+            encryption_ready: boolean;
+            key?: components["schemas"]["ChainAiKey"] | null;
+            /** @description Các loại nhà cung cấp chọn được, kèm địa chỉ / model gợi ý. */
+            kinds: components["schemas"]["AiProviderKind"][];
+        };
+        ChainAiTestInput: {
+            api_key?: components["schemas"]["SecretString"] | null;
+            base_url?: string | null;
+            kind: components["schemas"]["Provider"];
+            model: string;
+        };
         /** @description Trạng thái 1 app (mọi app trong danh mục) của chuỗi. */
         ChainAppView: {
             app_id: string;
@@ -2017,6 +2340,16 @@ export interface components {
             current_password: components["schemas"]["SecretString"];
             new_password: components["schemas"]["SecretString"];
         };
+        ChannelAgentInput: {
+            agent_id?: components["schemas"]["MemberId"] | null;
+        };
+        ChannelAgentView: {
+            agent_id?: components["schemas"]["MemberId"] | null;
+            agent_name?: string | null;
+            channel_id: components["schemas"]["ChannelId"];
+            channel_name: string;
+            platform: string;
+        };
         /**
          * Format: uuid
          * @description 1 tài khoản mạng xã hội đã nối vào doanh nghiệp.
@@ -2062,6 +2395,95 @@ export interface components {
             /** @description Mở link này (cửa sổ mới hoặc cả trang) để cấp quyền. */
             url: string;
         };
+        ConversationDetail: {
+            agent?: components["schemas"]["AgentRef"] | null;
+            bot_paused_reason?: string | null;
+            /** @description Người đang xem được trả lời (quyền sửa Hộp thư khách). */
+            can_reply: boolean;
+            conversation: components["schemas"]["ConversationView"];
+            messages: components["schemas"]["ConversationMessage"][];
+            needs_human_reason?: string | null;
+            post_text?: string | null;
+            post_url?: string | null;
+            /** @description Bình luận: đã nhắn riêng cho người bình luận (Meta chỉ cho 1 lần). */
+            private_replied: boolean;
+            window: components["schemas"]["ReplyWindow"];
+        };
+        /**
+         * Format: uuid
+         * @description 1 cuộc trò chuyện với khách.
+         */
+        ConversationId: string;
+        ConversationMessage: {
+            approved_by_name?: string | null;
+            attachments: components["schemas"]["AttachmentView"][];
+            /** @description `customer` / `member` / `agent` / `page`. */
+            author: string;
+            author_name?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** @description `in` = khách gửi, `out` = trang gửi. */
+            direction: string;
+            error?: string | null;
+            human_agent: boolean;
+            id: components["schemas"]["ConversationMessageId"];
+            /** @description `message` hoặc `private_reply` (nhắn riêng cho người bình luận). */
+            kind: string;
+            /** @description `received` / `draft` / `sending` / `sent` / `failed` / `discarded`. */
+            status: string;
+            text?: string | null;
+        };
+        /**
+         * Format: uuid
+         * @description 1 tin trong cuộc trò chuyện.
+         */
+        ConversationMessageId: string;
+        ConversationPatch: {
+            /** @description `false` = cho agent trả lời tiếp ở cuộc này. */
+            bot_paused?: boolean | null;
+            /** @description `false` = đã xem, bỏ cờ "Cần người". */
+            needs_human?: boolean | null;
+            status?: components["schemas"]["ConversationStatus"] | null;
+        };
+        /** @enum {string} */
+        ConversationStatus: "open" | "done";
+        ConversationView: {
+            /** @description Agent đang dừng ở cuộc này. */
+            bot_paused: boolean;
+            channel_id: components["schemas"]["ChannelId"];
+            channel_name: string;
+            contact_name?: string | null;
+            /** @description Có nháp của agent chờ duyệt. */
+            has_draft: boolean;
+            id: components["schemas"]["ConversationId"];
+            /** @description `dm` = tin nhắn riêng, `comment` = bình luận dưới bài. */
+            kind: string;
+            /** Format: date-time */
+            last_customer_at?: string | null;
+            /** Format: date-time */
+            last_message_at: string;
+            /** @description Agent chuyển người / lỗi: cần người xem. */
+            needs_human: boolean;
+            platform: string;
+            preview?: string | null;
+            /** @description `open` / `done`. */
+            status: string;
+            /** Format: int32 */
+            unread: number;
+        };
+        ConversationsPage: {
+            items: components["schemas"]["ConversationView"][];
+            /**
+             * Format: date-time
+             * @description Trang sau: gửi lại làm `before`.
+             */
+            next_before?: string | null;
+            /**
+             * Format: int64
+             * @description Tổng số tin chưa đọc (mọi cuộc đang mở).
+             */
+            unread_total: number;
+        };
         CreateAgentInput: {
             access: components["schemas"]["AgentAccessInput"];
             settings: components["schemas"]["AgentSettingsInput"];
@@ -2088,6 +2510,21 @@ export interface components {
             branch_ids?: components["schemas"]["BranchId"][];
             email: string;
             permissions: components["schemas"]["Permission"][];
+        };
+        CreatePostInput: {
+            channel_ids: components["schemas"]["ChannelId"][];
+            /**
+             * Format: uuid
+             * @description Id do web sinh: gửi lại cùng id không đăng 2 lần.
+             */
+            client_id: string;
+            content: string;
+            media?: components["schemas"]["MediaItem"][];
+            /**
+             * Format: date-time
+             * @description Trống = đăng ngay.
+             */
+            scheduled_for?: string | null;
         };
         /** @description Giờ mở cửa 1 ngày (giờ Việt Nam). Chưa hỗ trợ mở qua nửa đêm. */
         DayHours: {
@@ -2182,6 +2619,12 @@ export interface components {
             /** @description `ok` khi server và Postgres đều chạy. */
             status: string;
             version: string;
+        };
+        InboxAgentsPage: {
+            /** @description Agent trả lời tin nhắn được (mẫu có nguồn "tin nhắn khách"). */
+            agents: components["schemas"]["AgentOption"][];
+            can_manage: boolean;
+            channels: components["schemas"]["ChannelAgentView"][];
         };
         /** @description Lời mời, cho người được mời xem. */
         InvitationPreview: {
@@ -2282,6 +2725,11 @@ export interface components {
         };
         MeResponse: {
             user: components["schemas"]["UserView"];
+        };
+        MediaItem: {
+            /** @description `image` / `video`. */
+            type: string;
+            url: string;
         };
         /**
          * Format: uuid
@@ -2425,6 +2873,49 @@ export interface components {
             name: string;
             summary: string;
         };
+        PostChannel: {
+            id: components["schemas"]["ChannelId"];
+            name: string;
+            /** @description Instagram: bắt buộc có ảnh / video. */
+            needs_media: boolean;
+            platform: string;
+        };
+        /**
+         * Format: uuid
+         * @description 1 bài đăng.
+         */
+        PostId: string;
+        PostTargetView: {
+            channel_id: components["schemas"]["ChannelId"];
+            channel_name: string;
+            error?: string | null;
+            platform: string;
+            /** @description `publishing` / `scheduled` / `published` / `failed` / `cancelled`. */
+            status: string;
+            /** @description Link bài trên mạng xã hội (khi đã đăng). */
+            url?: string | null;
+        };
+        PostView: {
+            content: string;
+            /** Format: date-time */
+            created_at: string;
+            created_by_name?: string | null;
+            id: components["schemas"]["PostId"];
+            media: components["schemas"]["MediaItem"][];
+            /** Format: date-time */
+            scheduled_for?: string | null;
+            /** @description `publishing` / `scheduled` / `published` / `partial` / `failed` / `cancelled`. */
+            status: string;
+            targets: components["schemas"]["PostTargetView"][];
+        };
+        PostsPage: {
+            can_edit: boolean;
+            /** @description Kênh đăng được. */
+            channels: components["schemas"]["PostChannel"][];
+            items: components["schemas"]["PostView"][];
+            /** Format: date-time */
+            next_before?: string | null;
+        };
         /** @enum {string} */
         Provider: "ollama" | "openai" | "anthropic" | "gemini" | "openai_compatible";
         ReauthInput: {
@@ -2438,6 +2929,11 @@ export interface components {
         ReplyInput: {
             body: string;
         };
+        /**
+         * @description Còn nhắn cho khách được không (Messenger / Instagram tính từ tin cuối của khách).
+         * @enum {string}
+         */
+        ReplyWindow: "open" | "human_only" | "closed";
         ResendCodeInput: {
             email: string;
             purpose: components["schemas"]["CodePurpose"];
@@ -2536,6 +3032,14 @@ export interface components {
          * @description Chuỗi bí mật. Đọc giá trị thật bằng [`SecretString::expose`] — chỉ ở đúng chỗ cần dùng.
          */
         SecretString: string;
+        SendInput: {
+            /**
+             * Format: uuid
+             * @description Id do web sinh (uuid): gửi lại cùng id không gửi 2 lần.
+             */
+            client_id: string;
+            text: string;
+        };
         /** @description Kết quả mời / gửi lại. `invite_path` chỉ trả **1 lần** (DB không giữ token). */
         SentInvitation: {
             invitation: components["schemas"]["InvitationView"];
@@ -4790,6 +5294,197 @@ export interface operations {
             };
         };
     };
+    chain_ai_key_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChainAiKeyView"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    chain_ai_key_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChainAiKeyInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChainAiKeyView"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `owner_only` / `reauth_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `encryption_unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    chain_ai_key_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChainAiKeyView"];
+                };
+            };
+            /** @description `owner_only` / `reauth_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    chain_ai_key_test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChainAiTestInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiTestResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_chain_apps: {
         parameters: {
             query?: never;
@@ -5570,6 +6265,383 @@ export interface operations {
             };
         };
     };
+    conversations_list: {
+        parameters: {
+            query?: {
+                /** @description `open` (mặc định) / `done` / `all`. */
+                status?: string;
+                channel_id?: components["schemas"]["ChannelId"];
+                /** @description Chỉ cuộc cần người xem (agent chuyển người / có nháp chờ duyệt). */
+                attention?: boolean;
+                before?: string;
+            };
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationsPage"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    conversation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                conversation_id: components["schemas"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationDetail"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    conversation_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                conversation_id: components["schemas"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationDetail"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    conversation_send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                conversation_id: components["schemas"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationDetail"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `window_closed` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    conversation_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                conversation_id: components["schemas"]["ConversationId"];
+                message_id: components["schemas"]["ConversationMessageId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationDetail"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `window_closed` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    conversation_discard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                conversation_id: components["schemas"]["ConversationId"];
+                message_id: components["schemas"]["ConversationMessageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationDetail"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    conversation_private_reply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                conversation_id: components["schemas"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationDetail"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `not_comment` / `already_replied` / `window_closed` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    conversation_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                conversation_id: components["schemas"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     stream: {
         parameters: {
             query?: never;
@@ -5597,6 +6669,94 @@ export interface operations {
                 };
             };
             423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    inbox_agents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxAgentsPage"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    inbox_set_channel_agent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                channel_id: components["schemas"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelAgentInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxAgentsPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `owner_only` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6548,6 +7708,292 @@ export interface operations {
                 };
             };
             423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    posts_list: {
+        parameters: {
+            query?: {
+                before?: string;
+            };
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostsPage"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    posts_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePostInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostView"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    posts_ai_write: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiWriteInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiWriteResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `ai_unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    posts_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        /** @description Nội dung tệp */
+        requestBody: {
+            content: {
+                "application/octet-stream": number[];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaItem"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `no_key` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `upload_failed` */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    posts_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                post_id: components["schemas"]["PostId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostView"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `not_scheduled` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `zernio_unreachable` */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

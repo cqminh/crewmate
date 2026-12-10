@@ -89,3 +89,26 @@ fn openapi_operation_ids_are_unique() {
         }
     }
 }
+
+/// Hai crate khai báo cùng tên schema mà nội dung khác → OpenAPI gộp lặng lẽ giữ 1 bản, client TS sai kiểu.
+#[test]
+fn openapi_schema_names_are_unique() {
+    let mut seen: std::collections::HashMap<String, (usize, serde_json::Value)> =
+        Default::default();
+    for (i, part) in crewmate_server::openapi_parts().into_iter().enumerate() {
+        let Some(components) = part.components else {
+            continue;
+        };
+        for (name, schema) in components.schemas {
+            let json = serde_json::to_value(&schema).unwrap();
+            if let Some((prev, prev_json)) = seen.get(&name) {
+                assert!(
+                    *prev_json == json,
+                    "schema {name} trùng tên giữa ApiDoc thứ {prev} và {i} với nội dung khác"
+                );
+            } else {
+                seen.insert(name, (i, json));
+            }
+        }
+    }
+}

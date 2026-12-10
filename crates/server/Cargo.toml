@@ -15,9 +15,11 @@ crewmate-audit.workspace = true
 crewmate-channels.workspace = true
 crewmate-commerce.workspace = true
 crewmate-identity.workspace = true
+crewmate-inbox.workspace = true
 crewmate-kernel.workspace = true
 crewmate-knowledge.workspace = true
 crewmate-org.workspace = true
+crewmate-posts.workspace = true
 crewmate-threads.workspace = true
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
@@ -29,6 +31,8 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 utoipa = "6.0.0"
 
 [dev-dependencies]
+chrono = "0.4.45"
+uuid = { version = "1.29.3", features = ["v7"] }
 hmac = "0.12.1"
 sha2 = "0.10.9"
 http-body-util = "0.1.5"

@@ -19,6 +19,8 @@ crewmate-admin = { path = "crates/admin" }
 crewmate-agents = { path = "crates/agents" }
 crewmate-threads = { path = "crates/threads" }
 crewmate-channels = { path = "crates/channels" }
+crewmate-inbox = { path = "crates/inbox" }
+crewmate-posts = { path = "crates/posts" }
 
 [profile.dev]
 # Biên dịch nhanh hơn trên Windows: bỏ thông tin debug của thư viện ngoài.

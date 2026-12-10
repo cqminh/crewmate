@@ -122,6 +122,18 @@ impl ZernioApi<'_> {
         query: &[(&str, &str)],
         body: Option<Value>,
     ) -> Result<Value> {
+        self.call_idem(method, path, query, body, None).await
+    }
+
+    /// Như `call`, kèm `Idempotency-Key` (gửi lại cùng khoá trong 24 giờ → Zernio không làm lại).
+    async fn call_idem(
+        &self,
+        method: Method,
+        path: &str,
+        query: &[(&str, &str)],
+        body: Option<Value>,
+        idempotency_key: Option<&str>,
+    ) -> Result<Value> {
         let url = format!("{}{path}", self.z.base);
         let mut req = self
             .z
@@ -130,6 +142,9 @@ impl ZernioApi<'_> {
             .bearer_auth(self.key)
             .header("accept", "application/json")
             .query(query);
+        if let Some(k) = idempotency_key {
+            req = req.header("idempotency-key", k);
+        }
         if let Some(b) = body {
             req = req.json(&b);
         }
@@ -342,8 +357,195 @@ impl ZernioApi<'_> {
     }
 }
 
+impl ZernioApi<'_> {
+    // ---------- hộp thư ----------
+
+    /// Gửi tin trong 1 cuộc trò chuyện. `human_agent`: ngoài 24 giờ (≤ 7 ngày) từ tin cuối của khách, chỉ tin
+    /// người thật gõ (Facebook thẻ HUMAN_AGENT). Trả id tin (nếu Zernio trả).
+    pub async fn send_message(
+        &self,
+        conversation_id: &str,
+        account_id: &str,
+        message: &str,
+        human_agent: bool,
+        idempotency_key: &str,
+    ) -> Result<Option<String>> {
+        let mut body = json!({ "accountId": account_id, "message": message });
+        if human_agent {
+            body["messagingType"] = json!("MESSAGE_TAG");
+            body["messageTag"] = json!("HUMAN_AGENT");
+        }
+        let r = self
+            .call_idem(
+                Method::POST,
+                &format!("/inbox/conversations/{}/messages", enc(conversation_id)),
+                &[],
+                Some(body),
+                Some(idempotency_key),
+            )
+            .await?;
+        Ok(text(&r["data"]["messageId"]).or_else(|| text(&r["messageId"])))
+    }
+
+    /// Trả lời công khai dưới 1 bình luận.
+    pub async fn reply_comment(
+        &self,
+        post_id: &str,
+        comment_id: &str,
+        account_id: &str,
+        message: &str,
+        idempotency_key: &str,
+    ) -> Result<Option<String>> {
+        let r = self
+            .call_idem(
+                Method::POST,
+                &format!("/inbox/comments/{}", enc(post_id)),
+                &[],
+                Some(
+                    json!({ "accountId": account_id, "message": message, "commentId": comment_id }),
+                ),
+                Some(idempotency_key),
+            )
+            .await?;
+        Ok(text(&r["data"]["commentId"]).or_else(|| text(&r["commentId"])))
+    }
+
+    /// Nhắn riêng cho người bình luận (Meta: 1 tin / bình luận, trong 7 ngày). Lỗi vẫn có thể mất lượt →
+    /// không tự thử lại.
+    pub async fn private_reply(
+        &self,
+        post_id: &str,
+        comment_id: &str,
+        account_id: &str,
+        message: &str,
+    ) -> Result<Option<String>> {
+        let r = self
+            .call(
+                Method::POST,
+                &format!(
+                    "/inbox/comments/{}/{}/private-reply",
+                    enc(post_id),
+                    enc(comment_id)
+                ),
+                &[],
+                Some(json!({ "accountId": account_id, "message": message })),
+            )
+            .await?;
+        Ok(text(&r["messageId"]).or_else(|| text(&r["data"]["messageId"])))
+    }
+
+    // ---------- đăng bài ----------
+
+    /// Xin link tải tệp lên kho của Zernio: `(uploadUrl, publicUrl)`.
+    pub async fn presign(
+        &self,
+        filename: &str,
+        content_type: &str,
+        size: usize,
+    ) -> Result<(String, String)> {
+        let r = self
+            .call(
+                Method::POST,
+                "/media/presign",
+                &[],
+                Some(json!({ "filename": filename, "contentType": content_type, "size": size })),
+            )
+            .await?;
+        match (text(&r["uploadUrl"]), text(&r["publicUrl"])) {
+            (Some(u), Some(p)) => Ok((u, p)),
+            _ => Err(ZernioError::Network("Zernio không trả link tải lên".into())),
+        }
+    }
+
+    /// Tải tệp lên link đã xin (link có chữ ký, không gửi key).
+    pub async fn upload(&self, upload_url: &str, content_type: &str, bytes: Vec<u8>) -> Result<()> {
+        if !upload_url.starts_with("https://") {
+            return Err(ZernioError::Network("link tải lên không phải https".into()));
+        }
+        let res = self
+            .z
+            .http
+            .put(upload_url)
+            .header("content-type", content_type)
+            .body(bytes)
+            .timeout(Duration::from_secs(60))
+            .send()
+            .await
+            .map_err(|e| ZernioError::Network(e.without_url().to_string()))?;
+        if res.status().is_success() {
+            Ok(())
+        } else {
+            Err(ZernioError::Network(format!(
+                "tải tệp lên lỗi {}",
+                res.status().as_u16()
+            )))
+        }
+    }
+
+    /// Tạo bài (đăng ngay / hẹn giờ). Trả nguyên phản hồi (`post`, `platformResults`…).
+    pub async fn create_post(&self, body: Value, idempotency_key: &str) -> Result<Value> {
+        self.call_idem(
+            Method::POST,
+            "/posts",
+            &[],
+            Some(body),
+            Some(idempotency_key),
+        )
+        .await
+    }
+
+    pub async fn get_post(&self, post_id: &str) -> Result<Option<Value>> {
+        match self
+            .call(Method::GET, &format!("/posts/{}", enc(post_id)), &[], None)
+            .await
+        {
+            Ok(r) => Ok(Some(if r["post"].is_object() {
+                r["post"].clone()
+            } else {
+                r
+            })),
+            Err(e) if e.is_not_found() => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Huỷ / xoá bài trên Zernio. Đã xoá (404) → coi như xong.
+    pub async fn delete_post(&self, post_id: &str) -> Result<()> {
+        match self
+            .call(
+                Method::DELETE,
+                &format!("/posts/{}", enc(post_id)),
+                &[],
+                None,
+            )
+            .await
+        {
+            Err(e) if e.is_not_found() => Ok(()),
+            r => r.map(|_| ()),
+        }
+    }
+}
+
+/// Mã hoá 1 đoạn đường dẫn (id mờ do Zernio / nền tảng cấp có thể chứa ký tự đặc biệt): mọi ký tự ngoài
+/// chữ / số / `-_~` thành `%XX`, nên không thoát được khỏi đoạn (`/`, `..`, `?`).
+pub fn enc(id: &str) -> String {
+    // URL chuẩn WHATWG coi `%2E%2E` là `..`: đoạn chỉ gồm dấu chấm thì thay hẳn.
+    if id.bytes().all(|b| b == b'.') {
+        return "_".into();
+    }
+    let mut out = String::with_capacity(id.len());
+    for b in id.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'~') {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
 /// 1 đoạn đường dẫn an toàn (id do Zernio cấp, chỉ chữ / số / `-_`).
-fn segment(id: &str) -> String {
+pub fn segment(id: &str) -> String {
     id.chars()
         .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
         .collect()
@@ -407,6 +609,8 @@ mod tests {
     #[test]
     fn segment_strips_path_tricks() {
         assert_eq!(segment("../admin?x=1"), "adminx1");
+        assert_eq!(enc("../a b?x=1"), "%2E%2E%2Fa%20b%3Fx%3D1");
+        assert_eq!(enc("t_123-ab"), "t_123-ab");
     }
 
     #[test]

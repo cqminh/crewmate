@@ -32,11 +32,14 @@ import { Route as AppAdminAiSettingsRouteImport } from './routes/_app/admin/ai/s
 import { Route as AppAdminAiUsageRouteImport } from './routes/_app/admin/ai/usage'
 import { Route as AppCChainIdIndexRouteImport } from './routes/_app/c/$chainId/index'
 import { Route as AppCChainIdSplatRouteImport } from './routes/_app/c/$chainId/$'
+import { Route as AppCChainIdAiKeyRouteImport } from './routes/_app/c/$chainId/ai-key'
 import { Route as AppCChainIdAppsRouteImport } from './routes/_app/c/$chainId/apps'
 import { Route as AppCChainIdBranchesRouteImport } from './routes/_app/c/$chainId/branches'
 import { Route as AppCChainIdChannelsRouteImport } from './routes/_app/c/$chainId/channels'
+import { Route as AppCChainIdConversationsRouteImport } from './routes/_app/c/$chainId/conversations'
 import { Route as AppCChainIdInboxRouteImport } from './routes/_app/c/$chainId/inbox'
 import { Route as AppCChainIdKnowledgeRouteImport } from './routes/_app/c/$chainId/knowledge'
+import { Route as AppCChainIdPostsRouteImport } from './routes/_app/c/$chainId/posts'
 import { Route as AppCChainIdSettingsRouteImport } from './routes/_app/c/$chainId/settings'
 import { Route as AppCChainIdTeamRouteImport } from './routes/_app/c/$chainId/team'
 import { Route as AppCChainIdAgentsIndexRouteImport } from './routes/_app/c/$chainId/agents.index'
@@ -157,6 +160,11 @@ const AppCChainIdSplatRoute = AppCChainIdSplatRouteImport.update({
   path: '/$',
   getParentRoute: () => AppCChainIdRoute,
 } as any)
+const AppCChainIdAiKeyRoute = AppCChainIdAiKeyRouteImport.update({
+  id: '/ai-key',
+  path: '/ai-key',
+  getParentRoute: () => AppCChainIdRoute,
+} as any)
 const AppCChainIdAppsRoute = AppCChainIdAppsRouteImport.update({
   id: '/apps',
   path: '/apps',
@@ -172,6 +180,12 @@ const AppCChainIdChannelsRoute = AppCChainIdChannelsRouteImport.update({
   path: '/channels',
   getParentRoute: () => AppCChainIdRoute,
 } as any)
+const AppCChainIdConversationsRoute =
+  AppCChainIdConversationsRouteImport.update({
+    id: '/conversations',
+    path: '/conversations',
+    getParentRoute: () => AppCChainIdRoute,
+  } as any)
 const AppCChainIdInboxRoute = AppCChainIdInboxRouteImport.update({
   id: '/inbox',
   path: '/inbox',
@@ -180,6 +194,11 @@ const AppCChainIdInboxRoute = AppCChainIdInboxRouteImport.update({
 const AppCChainIdKnowledgeRoute = AppCChainIdKnowledgeRouteImport.update({
   id: '/knowledge',
   path: '/knowledge',
+  getParentRoute: () => AppCChainIdRoute,
+} as any)
+const AppCChainIdPostsRoute = AppCChainIdPostsRouteImport.update({
+  id: '/posts',
+  path: '/posts',
   getParentRoute: () => AppCChainIdRoute,
 } as any)
 const AppCChainIdSettingsRoute = AppCChainIdSettingsRouteImport.update({
@@ -230,11 +249,14 @@ export interface FileRoutesByFullPath {
   '/admin/ai/settings': typeof AppAdminAiSettingsRoute
   '/admin/ai/usage': typeof AppAdminAiUsageRoute
   '/c/$chainId/$': typeof AppCChainIdSplatRoute
+  '/c/$chainId/ai-key': typeof AppCChainIdAiKeyRoute
   '/c/$chainId/apps': typeof AppCChainIdAppsRoute
   '/c/$chainId/branches': typeof AppCChainIdBranchesRoute
   '/c/$chainId/channels': typeof AppCChainIdChannelsRoute
+  '/c/$chainId/conversations': typeof AppCChainIdConversationsRoute
   '/c/$chainId/inbox': typeof AppCChainIdInboxRoute
   '/c/$chainId/knowledge': typeof AppCChainIdKnowledgeRoute
+  '/c/$chainId/posts': typeof AppCChainIdPostsRoute
   '/c/$chainId/settings': typeof AppCChainIdSettingsRoute
   '/c/$chainId/team': typeof AppCChainIdTeamRoute
   '/admin/ai/': typeof AppAdminAiIndexRoute
@@ -261,11 +283,14 @@ export interface FileRoutesByTo {
   '/admin/ai/settings': typeof AppAdminAiSettingsRoute
   '/admin/ai/usage': typeof AppAdminAiUsageRoute
   '/c/$chainId/$': typeof AppCChainIdSplatRoute
+  '/c/$chainId/ai-key': typeof AppCChainIdAiKeyRoute
   '/c/$chainId/apps': typeof AppCChainIdAppsRoute
   '/c/$chainId/branches': typeof AppCChainIdBranchesRoute
   '/c/$chainId/channels': typeof AppCChainIdChannelsRoute
+  '/c/$chainId/conversations': typeof AppCChainIdConversationsRoute
   '/c/$chainId/inbox': typeof AppCChainIdInboxRoute
   '/c/$chainId/knowledge': typeof AppCChainIdKnowledgeRoute
+  '/c/$chainId/posts': typeof AppCChainIdPostsRoute
   '/c/$chainId/settings': typeof AppCChainIdSettingsRoute
   '/c/$chainId/team': typeof AppCChainIdTeamRoute
   '/admin/ai': typeof AppAdminAiIndexRoute
@@ -297,11 +322,14 @@ export interface FileRoutesById {
   '/_app/admin/ai/settings': typeof AppAdminAiSettingsRoute
   '/_app/admin/ai/usage': typeof AppAdminAiUsageRoute
   '/_app/c/$chainId/$': typeof AppCChainIdSplatRoute
+  '/_app/c/$chainId/ai-key': typeof AppCChainIdAiKeyRoute
   '/_app/c/$chainId/apps': typeof AppCChainIdAppsRoute
   '/_app/c/$chainId/branches': typeof AppCChainIdBranchesRoute
   '/_app/c/$chainId/channels': typeof AppCChainIdChannelsRoute
+  '/_app/c/$chainId/conversations': typeof AppCChainIdConversationsRoute
   '/_app/c/$chainId/inbox': typeof AppCChainIdInboxRoute
   '/_app/c/$chainId/knowledge': typeof AppCChainIdKnowledgeRoute
+  '/_app/c/$chainId/posts': typeof AppCChainIdPostsRoute
   '/_app/c/$chainId/settings': typeof AppCChainIdSettingsRoute
   '/_app/c/$chainId/team': typeof AppCChainIdTeamRoute
   '/_app/admin/ai/': typeof AppAdminAiIndexRoute
@@ -333,11 +361,14 @@ export interface FileRouteTypes {
     | '/admin/ai/settings'
     | '/admin/ai/usage'
     | '/c/$chainId/$'
+    | '/c/$chainId/ai-key'
     | '/c/$chainId/apps'
     | '/c/$chainId/branches'
     | '/c/$chainId/channels'
+    | '/c/$chainId/conversations'
     | '/c/$chainId/inbox'
     | '/c/$chainId/knowledge'
+    | '/c/$chainId/posts'
     | '/c/$chainId/settings'
     | '/c/$chainId/team'
     | '/admin/ai/'
@@ -364,11 +395,14 @@ export interface FileRouteTypes {
     | '/admin/ai/settings'
     | '/admin/ai/usage'
     | '/c/$chainId/$'
+    | '/c/$chainId/ai-key'
     | '/c/$chainId/apps'
     | '/c/$chainId/branches'
     | '/c/$chainId/channels'
+    | '/c/$chainId/conversations'
     | '/c/$chainId/inbox'
     | '/c/$chainId/knowledge'
+    | '/c/$chainId/posts'
     | '/c/$chainId/settings'
     | '/c/$chainId/team'
     | '/admin/ai'
@@ -399,11 +433,14 @@ export interface FileRouteTypes {
     | '/_app/admin/ai/settings'
     | '/_app/admin/ai/usage'
     | '/_app/c/$chainId/$'
+    | '/_app/c/$chainId/ai-key'
     | '/_app/c/$chainId/apps'
     | '/_app/c/$chainId/branches'
     | '/_app/c/$chainId/channels'
+    | '/_app/c/$chainId/conversations'
     | '/_app/c/$chainId/inbox'
     | '/_app/c/$chainId/knowledge'
+    | '/_app/c/$chainId/posts'
     | '/_app/c/$chainId/settings'
     | '/_app/c/$chainId/team'
     | '/_app/admin/ai/'
@@ -586,6 +623,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCChainIdSplatRouteImport
       parentRoute: typeof AppCChainIdRoute
     }
+    '/_app/c/$chainId/ai-key': {
+      id: '/_app/c/$chainId/ai-key'
+      path: '/ai-key'
+      fullPath: '/c/$chainId/ai-key'
+      preLoaderRoute: typeof AppCChainIdAiKeyRouteImport
+      parentRoute: typeof AppCChainIdRoute
+    }
     '/_app/c/$chainId/apps': {
       id: '/_app/c/$chainId/apps'
       path: '/apps'
@@ -607,6 +651,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCChainIdChannelsRouteImport
       parentRoute: typeof AppCChainIdRoute
     }
+    '/_app/c/$chainId/conversations': {
+      id: '/_app/c/$chainId/conversations'
+      path: '/conversations'
+      fullPath: '/c/$chainId/conversations'
+      preLoaderRoute: typeof AppCChainIdConversationsRouteImport
+      parentRoute: typeof AppCChainIdRoute
+    }
     '/_app/c/$chainId/inbox': {
       id: '/_app/c/$chainId/inbox'
       path: '/inbox'
@@ -619,6 +670,13 @@ declare module '@tanstack/react-router' {
       path: '/knowledge'
       fullPath: '/c/$chainId/knowledge'
       preLoaderRoute: typeof AppCChainIdKnowledgeRouteImport
+      parentRoute: typeof AppCChainIdRoute
+    }
+    '/_app/c/$chainId/posts': {
+      id: '/_app/c/$chainId/posts'
+      path: '/posts'
+      fullPath: '/c/$chainId/posts'
+      preLoaderRoute: typeof AppCChainIdPostsRouteImport
       parentRoute: typeof AppCChainIdRoute
     }
     '/_app/c/$chainId/settings': {
@@ -699,11 +757,14 @@ const AppAdminRouteWithChildren = AppAdminRoute._addFileChildren(
 
 interface AppCChainIdRouteChildren {
   AppCChainIdSplatRoute: typeof AppCChainIdSplatRoute
+  AppCChainIdAiKeyRoute: typeof AppCChainIdAiKeyRoute
   AppCChainIdAppsRoute: typeof AppCChainIdAppsRoute
   AppCChainIdBranchesRoute: typeof AppCChainIdBranchesRoute
   AppCChainIdChannelsRoute: typeof AppCChainIdChannelsRoute
+  AppCChainIdConversationsRoute: typeof AppCChainIdConversationsRoute
   AppCChainIdInboxRoute: typeof AppCChainIdInboxRoute
   AppCChainIdKnowledgeRoute: typeof AppCChainIdKnowledgeRoute
+  AppCChainIdPostsRoute: typeof AppCChainIdPostsRoute
   AppCChainIdSettingsRoute: typeof AppCChainIdSettingsRoute
   AppCChainIdTeamRoute: typeof AppCChainIdTeamRoute
   AppCChainIdIndexRoute: typeof AppCChainIdIndexRoute
@@ -714,11 +775,14 @@ interface AppCChainIdRouteChildren {
 
 const AppCChainIdRouteChildren: AppCChainIdRouteChildren = {
   AppCChainIdSplatRoute: AppCChainIdSplatRoute,
+  AppCChainIdAiKeyRoute: AppCChainIdAiKeyRoute,
   AppCChainIdAppsRoute: AppCChainIdAppsRoute,
   AppCChainIdBranchesRoute: AppCChainIdBranchesRoute,
   AppCChainIdChannelsRoute: AppCChainIdChannelsRoute,
+  AppCChainIdConversationsRoute: AppCChainIdConversationsRoute,
   AppCChainIdInboxRoute: AppCChainIdInboxRoute,
   AppCChainIdKnowledgeRoute: AppCChainIdKnowledgeRoute,
+  AppCChainIdPostsRoute: AppCChainIdPostsRoute,
   AppCChainIdSettingsRoute: AppCChainIdSettingsRoute,
   AppCChainIdTeamRoute: AppCChainIdTeamRoute,
   AppCChainIdIndexRoute: AppCChainIdIndexRoute,

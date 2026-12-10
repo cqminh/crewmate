@@ -29,10 +29,7 @@ export function ConfirmDialog(props: {
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Huỷ</AlertDialogCancel>
-          <AlertDialogAction
-            className={props.destructive ? "bg-destructive text-white hover:bg-destructive/90" : undefined}
-            onClick={props.onConfirm}
-          >
+          <AlertDialogAction variant={props.destructive ? "destructive" : "default"} onClick={props.onConfirm}>
             {props.confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>

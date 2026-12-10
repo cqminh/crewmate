@@ -135,7 +135,7 @@ impl Grants {
             Err(ApiError::new(
                 StatusCode::FORBIDDEN,
                 "owner_only",
-                "Chỉ chủ chuỗi làm được việc này.",
+                "Chỉ chủ doanh nghiệp làm được việc này.",
             ))
         }
     }
@@ -163,7 +163,7 @@ pub fn chain_locked() -> ApiError {
     ApiError::new(
         StatusCode::LOCKED,
         "chain_locked",
-        "Chuỗi này đang bị khoá. Vui lòng liên hệ hỗ trợ Crewmate.",
+        "Doanh nghiệp này đang bị khoá. Vui lòng liên hệ hỗ trợ Crewmate.",
     )
 }
 

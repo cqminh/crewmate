@@ -313,7 +313,7 @@ pub async fn create_folder(
     if count >= MAX_FOLDERS {
         return Err(ApiError::conflict(
             "too_many_folders",
-            format!("Mỗi chuỗi tối đa {MAX_FOLDERS} thư mục."),
+            format!("Mỗi doanh nghiệp tối đa {MAX_FOLDERS} thư mục."),
         ));
     }
     let id = FolderId::new();
@@ -569,7 +569,7 @@ pub async fn create_doc(
     if count >= MAX_DOCS {
         return Err(ApiError::conflict(
             "too_many_docs",
-            format!("Mỗi chuỗi tối đa {MAX_DOCS} tài liệu."),
+            format!("Mỗi doanh nghiệp tối đa {MAX_DOCS} tài liệu."),
         ));
     }
     let id = DocId::new();

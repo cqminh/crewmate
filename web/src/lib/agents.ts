@@ -20,6 +20,12 @@ export const AUTONOMY_LABEL: Record<Autonomy, string> = {
   off: "Tắt (chuyển hết cho người)",
 };
 
+export const AUTONOMY_HINT: Record<Autonomy, string> = {
+  auto: "Agent gửi câu trả lời cho khách ngay.",
+  draft: "Agent soạn sẵn, người duyệt rồi mới gửi.",
+  off: "Agent không trả lời, mọi việc chuyển cho người.",
+};
+
 export const AUTONOMY_ORDER: Autonomy[] = ["off", "draft", "auto"];
 
 export const OUTCOME_LABEL: Record<Outcome, string> = {

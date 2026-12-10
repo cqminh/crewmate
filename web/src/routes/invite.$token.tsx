@@ -1,19 +1,13 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ApiError, api, ensureOk, errorMessage, unwrap } from "@/api/client";
 import { AuthLayout, FormError } from "@/components/auth-layout";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ButtonLink } from "@/components/button-link";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 import { meQuery } from "@/lib/auth";
 import { type InvitationPreview, lastChain } from "@/lib/org";
 
@@ -25,8 +19,8 @@ export const Route = createFileRoute("/invite/$token")({
 const CLOSED: Record<string, string> = {
   accepted: "Lời mời này đã được nhận.",
   declined: "Lời mời này đã bị từ chối.",
-  revoked: "Lời mời này đã bị chủ chuỗi huỷ.",
-  expired: "Lời mời đã hết hạn. Hãy nhờ chủ chuỗi gửi lại.",
+  revoked: "Lời mời này đã bị chủ doanh nghiệp huỷ.",
+  expired: "Lời mời đã hết hạn. Hãy nhờ chủ doanh nghiệp gửi lại.",
 };
 
 function Invite() {
@@ -41,7 +35,10 @@ function Invite() {
   if (preview.isPending || me.isPending) {
     return (
       <AuthLayout title="Lời mời">
-        <p className="text-sm text-muted-foreground">Đang tải…</p>
+        <div className="grid gap-3" aria-busy="true">
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-9 w-full" />
+        </div>
       </AuthLayout>
     );
   }
@@ -52,12 +49,12 @@ function Invite() {
         <div className="grid gap-4">
           <p className="text-sm text-muted-foreground">
             {missing
-              ? "Link sai hoặc đã được thay bằng link mới (chủ chuỗi đã gửi lại lời mời)."
+              ? "Link sai hoặc đã được thay bằng link mới (chủ doanh nghiệp đã gửi lại lời mời)."
               : errorMessage(preview.error)}
           </p>
-          <Button asChild variant="outline">
-            <Link to="/">Về trang chính</Link>
-          </Button>
+          <ButtonLink variant="outline" to="/">
+            Về trang chính
+          </ButtonLink>
         </div>
       </AuthLayout>
     );
@@ -71,9 +68,9 @@ function Invite() {
       <AuthLayout title={title}>
         <div className="grid gap-4">
           <p className="text-sm text-muted-foreground">{closed}</p>
-          <Button asChild variant="outline">
-            <Link to="/">Về trang chính</Link>
-          </Button>
+          <ButtonLink variant="outline" to="/">
+            Về trang chính
+          </ButtonLink>
         </div>
       </AuthLayout>
     );
@@ -95,16 +92,12 @@ function Invite() {
             Lời mời gửi tới <strong className="text-foreground">{inv.email}</strong>. Đăng nhập hoặc tạo tài khoản bằng
             đúng email này để nhận.
           </p>
-          <Button asChild>
-            <Link to="/login" search={{ email: inv.email, redirect: back }}>
-              Đăng nhập
-            </Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link to="/register" search={{ email: inv.email, redirect: back }}>
-              Tạo tài khoản
-            </Link>
-          </Button>
+          <ButtonLink to="/login" search={{ email: inv.email, redirect: back }}>
+            Đăng nhập
+          </ButtonLink>
+          <ButtonLink variant="outline" to="/register" search={{ email: inv.email, redirect: back }}>
+            Tạo tài khoản
+          </ButtonLink>
         </div>
       </AuthLayout>
     );
@@ -130,15 +123,15 @@ function WrongAccount(props: { title: string; invitation: InvitationPreview; cur
     <AuthLayout title={props.title}>
       <div className="grid gap-4">
         <p className="text-sm text-muted-foreground">
-          Lời mời này dành cho <strong className="text-foreground">{props.invitation.email}</strong>. Bạn đang đăng
-          nhập bằng <strong className="text-foreground">{props.current}</strong>.
+          Lời mời này dành cho <strong className="text-foreground">{props.invitation.email}</strong>. Bạn đang đăng nhập
+          bằng <strong className="text-foreground">{props.current}</strong>.
         </p>
         <Button disabled={logout.isPending} onClick={() => logout.mutate()}>
           Đăng xuất và đăng nhập bằng {props.invitation.email}
         </Button>
-        <Button asChild variant="ghost">
-          <Link to="/">Về trang chính</Link>
-        </Button>
+        <ButtonLink variant="ghost" to="/">
+          Về trang chính
+        </ButtonLink>
       </div>
     </AuthLayout>
   );
@@ -166,7 +159,6 @@ function Respond(props: { title: string; description: React.ReactNode; invitatio
         await api.POST("/api/me/invitations/{invitation_id}/decline", { params: { path: { invitation_id: id } } }),
       ),
     onSettled: () => {
-      setConfirmDecline(false);
       queryClient.invalidateQueries({ queryKey: ["invitation"] });
       queryClient.invalidateQueries({ queryKey: ["my-invitations"] });
     },
@@ -178,28 +170,24 @@ function Respond(props: { title: string; description: React.ReactNode; invitatio
         <FormError message={accept.isError ? errorMessage(accept.error) : null} />
         <FormError message={decline.isError ? errorMessage(decline.error) : null} />
         <Button disabled={accept.isPending} onClick={() => accept.mutate()}>
-          {accept.isPending ? "Đang nhận…" : "Nhận lời mời"}
+          {accept.isPending && <Spinner />} Nhận lời mời
         </Button>
         <Button variant="ghost" onClick={() => setConfirmDecline(true)}>
           Từ chối
         </Button>
       </div>
-      <AlertDialog open={confirmDecline} onOpenChange={setConfirmDecline}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Từ chối lời mời?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Muốn vào chuỗi sau này, bạn phải nhờ chủ chuỗi mời lại.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Quay lại</AlertDialogCancel>
-            <AlertDialogAction disabled={decline.isPending} onClick={() => decline.mutate()}>
-              Từ chối
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirmDecline}
+        title="Từ chối lời mời?"
+        description="Muốn vào doanh nghiệp sau này, bạn phải nhờ chủ doanh nghiệp mời lại."
+        confirmLabel="Từ chối"
+        destructive
+        onCancel={() => setConfirmDecline(false)}
+        onConfirm={() => {
+          setConfirmDecline(false);
+          decline.mutate();
+        }}
+      />
     </AuthLayout>
   );
 }

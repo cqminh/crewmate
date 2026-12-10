@@ -1,12 +1,26 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Check } from "lucide-react";
+import { ChevronRight, Lock } from "lucide-react";
+import { toast } from "sonner";
 import { api, errorMessage, unwrap } from "@/api/client";
 import { AccessFields, KnowledgePicker, OperationFields, PersonaFields } from "@/components/agent-form";
-import { FormError } from "@/components/auth-layout";
+import { FormError, FormNotice } from "@/components/auth-layout";
+import { PageHeader } from "@/components/page-header";
+import { LoadingRows } from "@/components/states";
+import { Stepper } from "@/components/stepper";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
+import { Spinner } from "@/components/ui/spinner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   AUTONOMY_LABEL,
@@ -19,7 +33,6 @@ import {
 } from "@/lib/agents";
 import { foldersQuery } from "@/lib/knowledge";
 import { branchesQuery, chainQuery, membersQuery } from "@/lib/org";
-import { cn } from "cn";
 
 export const Route = createFileRoute("/_app/c/$chainId/agents/new")({
   component: NewAgentPage,
@@ -31,7 +44,7 @@ function NewAgentPage() {
   const { chainId } = Route.useParams();
   const { data: chain } = useSuspenseQuery(chainQuery(chainId));
   if (!chain.me.is_owner) {
-    return <p className="text-sm text-muted-foreground">Chỉ chủ chuỗi tạo được agent.</p>;
+    return <FormNotice message="Chỉ chủ doanh nghiệp tạo được agent." />;
   }
   return <Wizard chainId={chainId} />;
 }
@@ -73,7 +86,9 @@ function Wizard({ chainId }: { chainId: string }) {
       display_name: s.display_name || t.name,
       autonomy: t.default_autonomy,
       // Gán sẵn mọi thư mục tri thức (bỏ chọn được).
-      knowledge_folder_ids: s.knowledge_folder_ids?.length ? s.knowledge_folder_ids : (folders.data ?? []).map((f) => f.id),
+      knowledge_folder_ids: s.knowledge_folder_ids?.length
+        ? s.knowledge_folder_ids
+        : (folders.data ?? []).map((f) => f.id),
     }));
     setAccess((a) => ({ ...a, permissions: minimalPermissions(t) }));
     setStep(1);
@@ -95,6 +110,7 @@ function Wizard({ chainId }: { chainId: string }) {
         }),
       ),
     onSuccess: (agent) => {
+      toast.success(`Đã tạo ${agent.display_name}. Chạy thử rồi bật agent.`);
       void queryClient.invalidateQueries({ queryKey: ["chains", chainId] });
       void navigate({ to: "/c/$chainId/agents/$agentId", params: { chainId, agentId: agent.id } });
     },
@@ -103,37 +119,23 @@ function Wizard({ chainId }: { chainId: string }) {
   const canNext = step !== 1 || settings.display_name.trim().length > 0;
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <div className="space-y-1">
-        <Link
-          to="/c/$chainId/agents"
-          params={{ chainId }}
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" /> Agent
-        </Link>
-        <h1 className="text-2xl font-semibold tracking-tight">Tạo agent</h1>
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div className="space-y-3">
+        <Breadcrumb>
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink render={<Link to="/c/$chainId/agents" params={{ chainId }} />}>Agent</BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>Tạo agent</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+        <PageHeader title="Tạo agent" />
       </div>
 
-      <ol className="flex flex-wrap gap-2 text-sm">
-        {STEPS.map((label, i) => (
-          <li key={label}>
-            <button
-              type="button"
-              disabled={i > 0 && !template}
-              onClick={() => setStep(i)}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full border px-3 py-1",
-                i === step ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground",
-                i > 0 && !template && "opacity-50",
-              )}
-            >
-              {i < step ? <Check className="size-3.5" /> : <span>{i + 1}.</span>}
-              {label}
-            </button>
-          </li>
-        ))}
-      </ol>
+      <Stepper steps={STEPS} current={step} onPick={setStep} canPick={(i) => i === 0 || Boolean(template)} />
 
       <form
         className="space-y-6"
@@ -150,31 +152,42 @@ function Wizard({ chainId }: { chainId: string }) {
           </CardHeader>
           <CardContent>
             {step === 0 && (
-              <div className="grid gap-3">
-                {templates.isPending && <p className="text-sm text-muted-foreground">Đang tải…</p>}
+              <ItemGroup className="gap-3">
+                {templates.isPending && <LoadingRows rows={2} />}
                 {templates.data?.map((t) => (
-                  <button
+                  <Item
                     key={t.key}
-                    type="button"
-                    disabled={!t.app_enabled}
-                    onClick={() => pick(t)}
-                    className={cn(
-                      "rounded-md border p-4 text-left transition-colors hover:bg-muted/50 disabled:cursor-not-allowed disabled:opacity-60",
-                      template?.key === t.key && "border-primary ring-1 ring-primary",
-                    )}
+                    variant="outline"
+                    render={<button type="button" disabled={!t.app_enabled} onClick={() => pick(t)} />}
+                    className={
+                      template?.key === t.key
+                        ? "border-primary text-left ring-1 ring-primary"
+                        : "text-left hover:bg-muted/50 disabled:cursor-not-allowed disabled:opacity-60"
+                    }
                   >
-                    <p className="flex flex-wrap items-center gap-2 font-medium">
-                      {t.name}
-                      <Badge variant="outline">{t.app_name}</Badge>
-                      {!t.app_enabled && <Badge variant="secondary">Cần bật app {t.app_name}</Badge>}
-                    </p>
-                    <p className="mt-1 text-sm text-muted-foreground">{t.description}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Công cụ: {t.tools.map((x) => x.label).join(", ")} · Mặc định: {AUTONOMY_LABEL[t.default_autonomy]}
-                    </p>
-                  </button>
+                    <ItemContent>
+                      <ItemTitle>
+                        {t.name}
+                        <Badge variant="outline">{t.app_name}</Badge>
+                      </ItemTitle>
+                      <ItemDescription>{t.description}</ItemDescription>
+                      <p className="text-xs text-muted-foreground">
+                        Công cụ: {t.tools.map((x) => x.label).join(", ")} · Mặc định:{" "}
+                        {AUTONOMY_LABEL[t.default_autonomy]}
+                      </p>
+                    </ItemContent>
+                    <ItemActions>
+                      {t.app_enabled ? (
+                        <ChevronRight className="size-4 text-muted-foreground" />
+                      ) : (
+                        <Badge variant="secondary">
+                          <Lock /> Cần bật app {t.app_name}
+                        </Badge>
+                      )}
+                    </ItemActions>
+                  </Item>
                 ))}
-              </div>
+              </ItemGroup>
             )}
             {step === 1 && <PersonaFields value={settings} onChange={setSettings} />}
             {step === 2 && (
@@ -197,10 +210,8 @@ function Wizard({ chainId }: { chainId: string }) {
             {step === 4 && <OperationFields value={settings} onChange={setSettings} />}
             {step === 5 && (
               <div className="space-y-2 text-sm">
-                <p>Chuỗi chưa kết nối kênh nào (Facebook, Zalo…), nên agent hiện chỉ nhận việc từ Chạy thử.</p>
-                <p className="text-muted-foreground">
-                  Khi có kênh, mỗi nguồn (vd 1 Page) chỉ do 1 agent phụ trách.
-                </p>
+                <p>Doanh nghiệp chưa kết nối kênh nào (Facebook, Zalo…), nên agent hiện chỉ nhận việc từ Chạy thử.</p>
+                <p className="text-muted-foreground">Khi có kênh, mỗi nguồn (vd 1 Page) chỉ do 1 agent phụ trách.</p>
                 <p className="text-muted-foreground">
                   Agent tạo xong ở trạng thái <strong>tạm dừng</strong>: chạy thử trong trang agent rồi mới bật.
                 </p>
@@ -218,7 +229,8 @@ function Wizard({ chainId }: { chainId: string }) {
           )}
           {step > 0 && (
             <Button type="submit" disabled={!canNext || create.isPending}>
-              {step < STEPS.length - 1 ? "Tiếp" : create.isPending ? "Đang tạo…" : "Tạo agent"}
+              {create.isPending && <Spinner />}
+              {step < STEPS.length - 1 ? "Tiếp" : "Tạo agent"}
             </Button>
           )}
         </div>
@@ -229,7 +241,7 @@ function Wizard({ chainId }: { chainId: string }) {
 
 const STEP_HINT = [
   "Chọn việc agent sẽ làm. Chỉ có mẫu của các app đang bật.",
-  "Tên, cách xưng hô, giọng văn, câu mẫu để agent viết giống tiệm của bạn.",
+  "Tên, cách xưng hô, giọng văn, câu mẫu để agent viết giống cách bạn vẫn nhắn với khách.",
   "Thư mục tri thức agent được đọc. Agent chỉ trả lời theo tri thức có căn cứ.",
   "Agent được vào chi nhánh nào, menu nào. Đã gợi ý sẵn quyền tối thiểu cho công cụ của mẫu.",
   "Agent tự trả lời hay soạn nháp chờ duyệt, hạn mức, giờ hoạt động.",

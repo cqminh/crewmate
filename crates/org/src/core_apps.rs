@@ -41,7 +41,7 @@ static TEAM_APP: AppManifest = core_app(
 static APPS_APP: AppManifest = core_app(
     APPS,
     "Danh mục app",
-    "Cài / tắt app cho chuỗi.",
+    "Cài / tắt app cho doanh nghiệp.",
     &[Menu {
         key: "apps",
         label: "Danh mục app",
@@ -51,7 +51,7 @@ static APPS_APP: AppManifest = core_app(
 static SETTINGS_APP: AppManifest = core_app(
     SETTINGS,
     "Cài đặt",
-    "Thông tin chuỗi, chi nhánh, giờ mở cửa.",
+    "Thông tin doanh nghiệp, chi nhánh, giờ mở cửa.",
     &[Menu {
         key: "settings",
         label: "Cài đặt",

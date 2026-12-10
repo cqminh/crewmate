@@ -1,23 +1,19 @@
 import { useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
+import { Building2, DoorClosed, DoorOpen, Pencil, Plus, ScrollText, Sparkles } from "lucide-react";
+import { toast } from "sonner";
 import { api, errorMessage, unwrap } from "@/api/client";
 import { Field, FormError, FormNotice } from "@/components/auth-layout";
 import { BranchFields, type BranchFormValue, toBranchInput } from "@/components/branch-form";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { PageHeader } from "@/components/page-header";
+import { RowMenu } from "@/components/row-menu";
+import { SimpleSelect } from "@/components/simple-select";
+import { EmptyState, LoadingRows } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -26,8 +22,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { actionLabel, changesSummary, formatDateTime, formatNumber } from "@/lib/audit";
+import { Spinner } from "@/components/ui/spinner";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AuditList } from "@/components/audit-list";
+import { formatNumber } from "@/lib/audit";
 import { type Branch, branchesQuery, chainQuery, defaultHours, summarizeHours } from "@/lib/org";
 
 export const Route = createFileRoute("/_app/c/$chainId/settings")({
@@ -38,15 +39,33 @@ function Settings() {
   const { chainId } = Route.useParams();
   const { data: chain } = useSuspenseQuery(chainQuery(chainId));
   if (!chain.menus.some((m) => m.key === "settings")) {
-    return <p className="text-sm text-muted-foreground">Bạn không có quyền xem Cài đặt.</p>;
+    return <FormNotice message="Bạn không có quyền xem Cài đặt." />;
   }
+  const owner = chain.me.is_owner;
   return (
-    <div className="max-w-3xl space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Cài đặt</h1>
-      <ChainInfo chainId={chainId} />
-      <Branches chainId={chainId} />
-      {chain.me.is_owner && <AiUsage chainId={chainId} />}
-      {chain.me.is_owner && <ChainAudit chainId={chainId} />}
+    <div className="space-y-6">
+      <PageHeader title="Cài đặt" description="Thông tin doanh nghiệp, chi nhánh, mức dùng AI và nhật ký." />
+      <Tabs defaultValue="general">
+        <TabsList variant="line">
+          <TabsTrigger value="general">Chung</TabsTrigger>
+          {owner && <TabsTrigger value="usage">Mức dùng AI</TabsTrigger>}
+          {owner && <TabsTrigger value="audit">Nhật ký</TabsTrigger>}
+        </TabsList>
+        <TabsContent value="general" className="space-y-6 pt-4">
+          <ChainInfo chainId={chainId} />
+          <Branches chainId={chainId} />
+        </TabsContent>
+        {owner && (
+          <TabsContent value="usage" className="pt-4">
+            <AiUsage chainId={chainId} />
+          </TabsContent>
+        )}
+        {owner && (
+          <TabsContent value="audit" className="pt-4">
+            <ChainAudit chainId={chainId} />
+          </TabsContent>
+        )}
+      </Tabs>
     </div>
   );
 }
@@ -56,7 +75,6 @@ function ChainInfo({ chainId }: { chainId: string }) {
   const queryClient = useQueryClient();
   const [name, setName] = useState(chain.name);
   const [phone, setPhone] = useState(chain.phone ?? "");
-  const [saved, setSaved] = useState(false);
   const owner = chain.me.is_owner;
 
   const save = useMutation({
@@ -68,7 +86,7 @@ function ChainInfo({ chainId }: { chainId: string }) {
         }),
       ),
     onSuccess: () => {
-      setSaved(true);
+      toast.success("Đã lưu thông tin doanh nghiệp");
       queryClient.invalidateQueries({ queryKey: ["chains"] });
     },
   });
@@ -76,19 +94,18 @@ function ChainInfo({ chainId }: { chainId: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Thông tin chuỗi</CardTitle>
-        <CardDescription>{owner ? "Chỉ chủ chuỗi sửa được." : "Chỉ chủ chuỗi sửa được phần này."}</CardDescription>
+        <CardTitle>Thông tin doanh nghiệp</CardTitle>
+        <CardDescription>Chỉ chủ doanh nghiệp sửa được.</CardDescription>
       </CardHeader>
       <CardContent>
         <form
-          className="grid gap-4"
+          className="grid gap-4 sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
-            setSaved(false);
             save.mutate();
           }}
         >
-          <Field id="chain-name" label="Tên chuỗi">
+          <Field id="chain-name" label="Tên doanh nghiệp">
             <Input
               id="chain-name"
               required
@@ -108,13 +125,15 @@ function ChainInfo({ chainId }: { chainId: string }) {
               onChange={(e) => setPhone(e.target.value)}
             />
           </Field>
-          <p className="text-sm text-muted-foreground">Ngách: {chain.niche_name}</p>
-          <FormError message={save.isError ? errorMessage(save.error) : null} />
-          <FormNotice message={saved ? "Đã lưu." : null} />
+          <div className="sm:col-span-2">
+            <FormError message={save.isError ? errorMessage(save.error) : null} />
+          </div>
           {owner && (
-            <Button type="submit" className="justify-self-start" disabled={save.isPending}>
-              {save.isPending ? "Đang lưu…" : "Lưu"}
-            </Button>
+            <div className="sm:col-span-2">
+              <Button type="submit" disabled={save.isPending}>
+                {save.isPending && <Spinner />} Lưu
+              </Button>
+            </div>
           )}
         </form>
       </CardContent>
@@ -146,68 +165,86 @@ function Branches({ chainId }: { chainId: string }) {
           : await api.POST("/api/chains/{chain_id}/branches/{branch_id}/reopen", { params }),
       );
     },
-    onSettled: () => {
-      setClosing(null);
-      refresh();
-    },
+    onSuccess: (_, v) =>
+      toast.success(v.action === "close" ? `Đã đóng ${v.branch.name}` : `Đã mở lại ${v.branch.name}`),
+    onError: (err) => toast.error(errorMessage(err)),
+    onSettled: refresh,
   });
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-start gap-4">
-        <div className="flex-1 space-y-1.5">
-          <CardTitle>Chi nhánh</CardTitle>
-          <CardDescription>
-            Chi nhánh không xoá được (đơn, lịch hẹn cũ vẫn gắn vào), chỉ đóng / mở lại.
-          </CardDescription>
-        </div>
+      <CardHeader>
+        <CardTitle>Chi nhánh</CardTitle>
+        <CardDescription>Chi nhánh không xoá được (đơn, lịch hẹn cũ vẫn gắn vào), chỉ đóng / mở lại.</CardDescription>
         {owner && (
-          <Button size="sm" onClick={() => setEditing({ mode: "create" })}>
-            <Plus /> Thêm chi nhánh
-          </Button>
+          <CardAction>
+            <Button size="sm" variant="outline" onClick={() => setEditing({ mode: "create" })}>
+              <Plus /> Thêm chi nhánh
+            </Button>
+          </CardAction>
         )}
       </CardHeader>
       <CardContent className="space-y-3">
-        {branches.isPending && <p className="text-sm text-muted-foreground">Đang tải…</p>}
+        {branches.isPending && <LoadingRows rows={2} />}
         <FormError message={branches.isError ? errorMessage(branches.error) : null} />
-        <FormError message={setStatus.isError ? errorMessage(setStatus.error) : null} />
-        <ul className="divide-y">
-          {branches.data?.map((b) => (
-            <li key={b.id} className="flex flex-wrap items-start gap-3 py-3">
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <p className="flex items-center gap-2 font-medium">
-                  {b.name}
-                  {b.status === "closed" && <Badge variant="secondary">Đã đóng</Badge>}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {[b.address, b.phone].filter(Boolean).join(" · ") || "Chưa có địa chỉ"}
-                </p>
-                <p className="text-xs text-muted-foreground">{summarizeHours(b.opening_hours)}</p>
-              </div>
-              {owner && (
-                <div className="flex gap-2">
-                  <Button variant="outline" size="sm" onClick={() => setEditing({ mode: "edit", branch: b })}>
-                    Sửa
-                  </Button>
-                  {b.status === "open" ? (
-                    <Button variant="ghost" size="sm" onClick={() => setClosing(b)}>
-                      Đóng
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={setStatus.isPending}
-                      onClick={() => setStatus.mutate({ branch: b, action: "reopen" })}
-                    >
-                      Mở lại
-                    </Button>
-                  )}
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+        {branches.data && (
+          <div className="overflow-hidden rounded-lg border">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted/50 hover:bg-muted/50">
+                  <TableHead className="pl-4">Chi nhánh</TableHead>
+                  <TableHead>Giờ mở cửa</TableHead>
+                  <TableHead className="w-12" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {branches.data.map((b) => (
+                  <TableRow key={b.id} className={b.status === "closed" ? "text-muted-foreground" : undefined}>
+                    <TableCell className="pl-4">
+                      <div className="flex items-start gap-3">
+                        <Building2 className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                        <div className="min-w-0">
+                          <p className="flex items-center gap-2 font-medium">
+                            {b.name}
+                            {b.status === "closed" && <Badge variant="secondary">Đã đóng</Badge>}
+                          </p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {[b.address, b.phone].filter(Boolean).join(" · ") || "Chưa có địa chỉ"}
+                          </p>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="max-w-64 whitespace-normal text-muted-foreground">
+                      {summarizeHours(b.opening_hours)}
+                    </TableCell>
+                    <TableCell className="pr-4 text-right">
+                      {owner && (
+                        <RowMenu label={`Thao tác với ${b.name}`}>
+                          <DropdownMenuItem onClick={() => setEditing({ mode: "edit", branch: b })}>
+                            <Pencil /> Sửa
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          {b.status === "open" ? (
+                            <DropdownMenuItem variant="destructive" onClick={() => setClosing(b)}>
+                              <DoorClosed /> Đóng chi nhánh
+                            </DropdownMenuItem>
+                          ) : (
+                            <DropdownMenuItem
+                              disabled={setStatus.isPending}
+                              onClick={() => setStatus.mutate({ branch: b, action: "reopen" })}
+                            >
+                              <DoorOpen /> Mở lại
+                            </DropdownMenuItem>
+                          )}
+                        </RowMenu>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
       </CardContent>
 
       {editing && (
@@ -215,6 +252,7 @@ function Branches({ chainId }: { chainId: string }) {
           chainId={chainId}
           editing={editing}
           onDone={() => {
+            toast.success("Đã lưu chi nhánh");
             setEditing(null);
             refresh();
           }}
@@ -222,25 +260,18 @@ function Branches({ chainId }: { chainId: string }) {
         />
       )}
 
-      <AlertDialog open={closing !== null} onOpenChange={(open) => !open && setClosing(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Đóng chi nhánh {closing?.name}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Dữ liệu cũ của chi nhánh vẫn giữ nguyên. Có thể mở lại bất cứ lúc nào.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Huỷ</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={setStatus.isPending}
-              onClick={() => closing && setStatus.mutate({ branch: closing, action: "close" })}
-            >
-              Đóng chi nhánh
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={closing !== null}
+        title={`Đóng chi nhánh ${closing?.name ?? ""}?`}
+        description="Dữ liệu cũ của chi nhánh vẫn giữ nguyên. Có thể mở lại bất cứ lúc nào."
+        confirmLabel="Đóng chi nhánh"
+        destructive
+        onCancel={() => setClosing(null)}
+        onConfirm={() => {
+          if (closing) setStatus.mutate({ branch: closing, action: "close" });
+          setClosing(null);
+        }}
+      />
     </Card>
   );
 }
@@ -282,7 +313,7 @@ function BranchDialog(props: { chainId: string; editing: Editing; onDone: () => 
     <Dialog open onOpenChange={(open) => !open && props.onCancel()}>
       <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
         <form
-          className="grid gap-4"
+          className="grid gap-4 sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
             save.mutate();
@@ -299,7 +330,7 @@ function BranchDialog(props: { chainId: string; editing: Editing; onDone: () => 
               Huỷ
             </Button>
             <Button type="submit" disabled={save.isPending}>
-              {save.isPending ? "Đang lưu…" : "Lưu"}
+              {save.isPending && <Spinner />} Lưu
             </Button>
           </DialogFooter>
         </form>
@@ -325,89 +356,86 @@ function AiUsage({ chainId }: { chainId: string }) {
   const months = data ? Array.from(new Set([data.month, ...data.months.map((m) => m.month)])) : [];
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Mức dùng AI</CardTitle>
-        <CardDescription>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
           Số câu trả lời và lượt gọi AI theo tháng (giờ Việt Nam). Hiện miễn phí, chỉ đếm để theo dõi.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {usage.isError && <FormError message={errorMessage(usage.error)} />}
+        </p>
         {data && (
-          <>
-            <div className="flex flex-wrap gap-2">
-              {months.map((m) => (
-                <Button
-                  key={m}
-                  size="sm"
-                  variant={m === data.month ? "default" : "outline"}
-                  onClick={() => setMonth(m)}
-                >
-                  {m.slice(5)}/{m.slice(0, 4)}
-                </Button>
-              ))}
-            </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <Stat label="Câu trả lời" value={data.totals.replies} />
-              <Stat label="Lượt gọi AI" value={data.totals.calls} />
-              <Stat label="Token vào" value={data.totals.tokens_in} />
-              <Stat label="Token ra" value={data.totals.tokens_out} />
-            </div>
-            {data.rows.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Tháng này chưa dùng AI.</p>
-            ) : (
-              <table className="w-full text-sm">
-                <thead className="text-left text-muted-foreground">
-                  <tr>
-                    <th className="py-1 font-normal">Agent</th>
-                    <th className="py-1 font-normal">Chi nhánh</th>
-                    <th className="py-1 text-right font-normal">Trả lời</th>
-                    <th className="py-1 text-right font-normal">Lượt gọi</th>
-                    <th className="py-1 text-right font-normal">Token</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.rows.map((r, i) => (
-                    <tr key={i} className="border-t">
-                      <td className="py-1.5">
-                        {r.agent_name ?? "Khác"}
-                        {r.is_test && <span className="text-muted-foreground"> (chạy thử)</span>}
-                      </td>
-                      <td className="py-1.5">{r.branch_name ?? "—"}</td>
-                      <td className="py-1.5 text-right">{formatNumber(r.totals.replies)}</td>
-                      <td className="py-1.5 text-right">{formatNumber(r.totals.calls)}</td>
-                      <td className="py-1.5 text-right">
-                        {formatNumber(r.totals.tokens_in + r.totals.tokens_out)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </>
+          <SimpleSelect
+            aria-label="Tháng"
+            className="w-40"
+            value={data.month}
+            onChange={setMonth}
+            options={months.map((m) => ({ value: m, label: `Tháng ${m.slice(5)}/${m.slice(0, 4)}` }))}
+          />
         )}
-      </CardContent>
-    </Card>
+      </div>
+      {usage.isPending && <LoadingRows rows={2} />}
+      {usage.isError && <FormError message={errorMessage(usage.error)} />}
+      {data && (
+        <>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Stat label="Câu trả lời" value={data.totals.replies} />
+            <Stat label="Lượt gọi AI" value={data.totals.calls} />
+            <Stat label="Token vào" value={data.totals.tokens_in} />
+            <Stat label="Token ra" value={data.totals.tokens_out} />
+          </div>
+          {data.rows.length === 0 ? (
+            <EmptyState icon={Sparkles} title="Tháng này chưa dùng AI" />
+          ) : (
+            <div className="overflow-hidden rounded-lg border">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/50 hover:bg-muted/50">
+                    <TableHead className="pl-4">Agent</TableHead>
+                    <TableHead>Chi nhánh</TableHead>
+                    <TableHead className="text-right">Trả lời</TableHead>
+                    <TableHead className="text-right">Lượt gọi</TableHead>
+                    <TableHead className="pr-4 text-right">Token</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.rows.map((r, i) => (
+                    <TableRow key={i}>
+                      <TableCell className="pl-4">
+                        {r.agent_name ?? "Khác"}
+                        {r.is_test && (
+                          <Badge variant="outline" className="ml-2">
+                            Chạy thử
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{r.branch_name ?? "—"}</TableCell>
+                      <TableCell className="text-right tabular-nums">{formatNumber(r.totals.replies)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{formatNumber(r.totals.calls)}</TableCell>
+                      <TableCell className="pr-4 text-right tabular-nums">
+                        {formatNumber(r.totals.tokens_in + r.totals.tokens_out)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-md border p-3">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="text-lg font-semibold">{formatNumber(value)}</div>
-    </div>
+    <Card size="sm">
+      <CardHeader>
+        <CardDescription>{label}</CardDescription>
+        <CardTitle className="text-2xl tabular-nums">{formatNumber(value)}</CardTitle>
+      </CardHeader>
+    </Card>
   );
 }
 
 // ---------- Nhật ký chuỗi (chủ chuỗi) ----------
-
-function actorName(e: { actor_kind: string; actor_name?: string | null }): string {
-  if (e.actor_kind === "admin") return "Quản trị Crewmate";
-  if (e.actor_kind === "system") return "Hệ thống";
-  return e.actor_name ?? "—";
-}
 
 function ChainAudit({ chainId }: { chainId: string }) {
   const log = useInfiniteQuery({
@@ -424,33 +452,29 @@ function ChainAudit({ chainId }: { chainId: string }) {
   const items = log.data?.pages.flatMap((p) => p.items) ?? [];
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Nhật ký</CardTitle>
-        <CardDescription>Ai đã làm gì trong chuỗi, mới nhất trước.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {log.isError && <FormError message={errorMessage(log.error)} />}
-        <ul className="divide-y text-sm">
-          {items.map((e) => (
-            <li key={e.id} className="py-2">
-              <div className="flex flex-wrap items-baseline gap-x-2">
-                <span className="font-medium">{actionLabel(e.action)}</span>
-                <span className="text-muted-foreground">bởi {actorName(e)}</span>
-                <span className="ml-auto text-xs text-muted-foreground">{formatDateTime(e.created_at)}</span>
-              </div>
-              {changesSummary(e.changes) && (
-                <div className="mt-0.5 break-words text-xs text-muted-foreground">{changesSummary(e.changes)}</div>
-              )}
-            </li>
-          ))}
-        </ul>
-        {log.hasNextPage && (
-          <Button variant="outline" size="sm" disabled={log.isFetchingNextPage} onClick={() => log.fetchNextPage()}>
-            {log.isFetchingNextPage ? "Đang tải…" : "Xem thêm"}
-          </Button>
-        )}
-      </CardContent>
-    </Card>
+    <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">Ai đã làm gì trong doanh nghiệp, mới nhất trước.</p>
+      {log.isPending && <LoadingRows />}
+      {log.isError && <FormError message={errorMessage(log.error)} />}
+      {log.data && items.length === 0 && <EmptyState icon={ScrollText} title="Chưa có hoạt động nào" />}
+      {items.length > 0 && (
+        <AuditList
+          items={items.map((e) => ({
+            ...e,
+            actor:
+              e.actor_kind === "admin"
+                ? "Quản trị Crewmate"
+                : e.actor_kind === "system"
+                  ? "Hệ thống"
+                  : (e.actor_name ?? "—"),
+          }))}
+        />
+      )}
+      {log.hasNextPage && (
+        <Button variant="outline" size="sm" disabled={log.isFetchingNextPage} onClick={() => log.fetchNextPage()}>
+          {log.isFetchingNextPage && <Spinner />} Xem thêm
+        </Button>
+      )}
+    </div>
   );
 }

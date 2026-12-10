@@ -3,8 +3,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 /** Ô tìm: gửi giá trị sau khi ngừng gõ 300ms. */
-export function SearchInput(props: { placeholder: string; onSearch: (q: string) => void }) {
-  const [value, setValue] = useState("");
+export function SearchInput(props: { placeholder: string; onSearch: (q: string) => void; defaultValue?: string }) {
+  const [value, setValue] = useState(props.defaultValue ?? "");
   const { onSearch } = props;
   useEffect(() => {
     const t = setTimeout(() => onSearch(value.trim()), 300);

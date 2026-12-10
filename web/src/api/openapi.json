@@ -9,12 +9,567 @@
     "version": "0.1.0"
   },
   "paths": {
-    "/api/admin/ai": {
+    "/api/admin/ai/providers": {
       "get": {
         "tags": [
           "admin"
         ],
-        "summary": "Cấu hình AI chung (admin).",
+        "summary": "Danh sách nhà cung cấp + key (admin).",
+        "operationId": "list_providers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiProvidersPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Thêm nhà cung cấp (vào cuối thứ tự dùng).",
+        "operationId": "create_provider",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiProviderInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiProvidersPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`too_many`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/ai/providers/{provider_id}": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Sửa nhà cung cấp.",
+        "operationId": "update_provider",
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiProviderUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiProvidersPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Xoá nhà cung cấp cùng mọi key của nó (số liệu lượng dùng giữ lại).",
+        "operationId": "delete_provider",
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiProvidersPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/ai/providers/{provider_id}/keys": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Thêm key cho nhà cung cấp (không giới hạn số key, tối đa 50 cho an toàn).",
+        "operationId": "add_key",
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiKeyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiProvidersPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`too_many`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`encryption_unavailable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/ai/providers/{provider_id}/keys/{key_id}": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Xoá key (bản mã bị xoá khỏi DB; số liệu lượng dùng giữ lại).",
+        "operationId": "delete_key",
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiProvidersPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Đổi tên / bật / tắt key.",
+        "operationId": "update_key",
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiKeyPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiProvidersPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/ai/providers/{provider_id}/move": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Đổi thứ tự dùng (lên = được dùng trước).",
+        "operationId": "move_provider",
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiProviderMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiProvidersPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/ai/providers/{provider_id}/test": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Thử kết nối 1 nhà cung cấp (với 1 key cụ thể hoặc key đang bật đầu tiên), kể cả khi đang tắt.\nKhông tính vào lượng dùng.",
+        "operationId": "test_provider",
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiTestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiTestResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/ai/settings": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Cài đặt chung của AI hệ thống (admin).",
         "operationId": "get_settings",
         "responses": {
           "200": {
@@ -41,7 +596,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Sửa cấu hình AI chung (admin, cần xác nhận lại mật khẩu). Ghi nhật ký admin (không ghi key).",
+        "summary": "Sửa cài đặt chung (admin, cần xác nhận lại mật khẩu). Ghi nhật ký admin.",
         "operationId": "update_settings",
         "requestBody": {
           "content": {
@@ -90,38 +645,39 @@
                 }
               }
             }
-          },
-          "503": {
-            "description": "`encryption_unavailable`",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
           }
         }
       }
     },
-    "/api/admin/ai/test": {
-      "post": {
+    "/api/admin/ai/usage": {
+      "get": {
         "tags": [
           "admin"
         ],
-        "summary": "Thử kết nối bằng cấu hình đã lưu (kể cả khi công tắc tổng đang tắt). Không tính vào lượng dùng.",
-        "operationId": "test_connection",
+        "summary": "Báo cáo sử dụng AI của cả hệ thống theo tháng (admin).",
+        "operationId": "usage_report",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "description": "`YYYY-MM`; bỏ trống = tháng này (giờ VN).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AiTestResult"
+                  "$ref": "#/components/schemas/AdminUsageReport"
                 }
               }
             }
           },
-          "404": {
+          "400": {
             "content": {
               "application/json": {
                 "schema": {
@@ -130,7 +686,7 @@
               }
             }
           },
-          "429": {
+          "404": {
             "content": {
               "application/json": {
                 "schema": {
@@ -4873,6 +5429,76 @@
           }
         }
       },
+      "AdminUsageReport": {
+        "type": "object",
+        "required": [
+          "month",
+          "totals",
+          "test_totals",
+          "active_chains",
+          "active_agents",
+          "errors",
+          "months",
+          "top_chains",
+          "by_key"
+        ],
+        "properties": {
+          "active_agents": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "active_chains": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Số chuỗi / agent có dùng AI trong tháng."
+          },
+          "by_key": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KeyUsageRow"
+            }
+          },
+          "errors": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Lượt gọi lỗi (theo nhà cung cấp × key)."
+          },
+          "month": {
+            "type": "string",
+            "description": "Tháng đang xem, `YYYY-MM`."
+          },
+          "monthly_limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Hạn mức lượt gọi / tháng của hệ thống; trống = không giới hạn."
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthUsage"
+            },
+            "description": "12 tháng gần nhất có dữ liệu, mới nhất trước (gồm Chạy thử)."
+          },
+          "test_totals": {
+            "$ref": "#/components/schemas/UsageTotals",
+            "description": "Lượt Chạy thử của chủ chuỗi / nhân viên (vẫn tốn token)."
+          },
+          "top_chains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChainUsageRow"
+            },
+            "description": "Chuỗi dùng nhiều token nhất trong tháng."
+          },
+          "totals": {
+            "$ref": "#/components/schemas/UsageTotals",
+            "description": "Lượt chạy thật (không gồm Chạy thử)."
+          }
+        }
+      },
       "AdminUserDetail": {
         "type": "object",
         "required": [
@@ -5297,35 +5923,178 @@
           }
         }
       },
-      "AiSettingsInput": {
+      "AiKeyInput": {
         "type": "object",
-        "description": "Sửa cấu hình AI chung. `api_key` bỏ trống = giữ key cũ; `clear_key` = xoá key đã lưu.",
         "required": [
-          "provider",
-          "base_url",
-          "model",
-          "base_prompt",
-          "enabled"
+          "label",
+          "api_key"
         ],
         "properties": {
           "api_key": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/SecretString"
-              },
-              {
-                "type": "null"
-              }
+            "$ref": "#/components/schemas/SecretString"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "AiKeyPatch": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": [
+              "boolean",
+              "null"
             ]
           },
-          "base_prompt": {
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AiKeyView": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "key_hint",
+          "enabled",
+          "created_at",
+          "calls_this_month",
+          "errors_this_month",
+          "tokens_this_month"
+        ],
+        "properties": {
+          "calls_this_month": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Tháng này (giờ VN)."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "errors_this_month": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "key_hint": {
+            "type": "string",
+            "description": "4 ký tự cuối của key."
+          },
+          "label": {
             "type": "string"
           },
+          "last_error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Lỗi gần nhất khi gọi bằng key này (đã cắt ngắn, không chứa key)."
+          },
+          "last_error_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "last_used_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "tokens_this_month": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AiProviderInput": {
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "base_url",
+          "model"
+        ],
+        "properties": {
           "base_url": {
             "type": "string"
           },
-          "clear_key": {
+          "enabled": {
             "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Provider"
+          },
+          "model": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "AiProviderKind": {
+        "type": "object",
+        "description": "1 loại nhà cung cấp, kèm giá trị gợi ý khi thêm mới.",
+        "required": [
+          "kind",
+          "label",
+          "default_base_url",
+          "default_model"
+        ],
+        "properties": {
+          "default_base_url": {
+            "type": "string"
+          },
+          "default_model": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Provider"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "AiProviderMove": {
+        "type": "object",
+        "required": [
+          "direction"
+        ],
+        "properties": {
+          "direction": {
+            "$ref": "#/components/schemas/MoveDirection"
+          }
+        }
+      },
+      "AiProviderUpdate": {
+        "type": "object",
+        "description": "Sửa nhà cung cấp (không đổi loại: key của loại này có thể không dùng được cho loại khác).",
+        "required": [
+          "name",
+          "base_url",
+          "model",
+          "enabled"
+        ],
+        "properties": {
+          "base_url": {
+            "type": "string"
           },
           "enabled": {
             "type": "boolean"
@@ -5333,37 +6102,135 @@
           "model": {
             "type": "string"
           },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "AiProviderView": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "kind_label",
+          "name",
+          "base_url",
+          "model",
+          "enabled",
+          "keyless_ok",
+          "usable",
+          "keys",
+          "calls_this_month",
+          "tokens_this_month"
+        ],
+        "properties": {
+          "base_url": {
+            "type": "string"
+          },
+          "calls_this_month": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Tháng này, mọi key (kể cả key đã xoá)."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "keyless_ok": {
+            "type": "boolean",
+            "description": "Chạy được không cần key (Ollama tự host)."
+          },
+          "keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiKeyView"
+            }
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Provider"
+          },
+          "kind_label": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tokens_this_month": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "usable": {
+            "type": "boolean",
+            "description": "Đang bật và có key bật (hoặc không cần key) → được dùng."
+          }
+        }
+      },
+      "AiProvidersPage": {
+        "type": "object",
+        "required": [
+          "providers",
+          "kinds",
+          "encryption_ready"
+        ],
+        "properties": {
+          "encryption_ready": {
+            "type": "boolean",
+            "description": "Server có khoá mã hoá (`TOKEN_ENCRYPTION_KEYS`) → lưu key được."
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiProviderKind"
+            }
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiProviderView"
+            },
+            "description": "Theo thứ tự dùng: đầu = chính, sau = dự phòng."
+          }
+        }
+      },
+      "AiSettingsInput": {
+        "type": "object",
+        "required": [
+          "base_prompt",
+          "enabled"
+        ],
+        "properties": {
+          "base_prompt": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
           "monthly_limit": {
             "type": [
               "integer",
               "null"
             ],
             "format": "int64"
-          },
-          "provider": {
-            "$ref": "#/components/schemas/Provider"
           }
         }
       },
       "AiSettingsView": {
         "type": "object",
-        "description": "Cấu hình AI chung. Không bao giờ có key, chỉ 4 ký tự cuối.",
+        "description": "Cài đặt chung của AI hệ thống (key / nhà cung cấp ở `/api/admin/ai/providers`).",
         "required": [
-          "provider",
-          "base_url",
-          "model",
-          "has_key",
           "base_prompt",
           "enabled",
           "calls_this_month",
-          "encryption_ready",
           "updated_at"
         ],
         "properties": {
           "base_prompt": {
-            "type": "string"
-          },
-          "base_url": {
             "type": "string"
           },
           "calls_this_month": {
@@ -5374,23 +6241,6 @@
           "enabled": {
             "type": "boolean"
           },
-          "encryption_ready": {
-            "type": "boolean",
-            "description": "Server có khoá mã hoá (`TOKEN_ENCRYPTION_KEYS`) → lưu key được."
-          },
-          "has_key": {
-            "type": "boolean"
-          },
-          "key_hint": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "4 ký tự cuối của key."
-          },
-          "model": {
-            "type": "string"
-          },
           "monthly_limit": {
             "type": [
               "integer",
@@ -5398,9 +6248,6 @@
             ],
             "format": "int64",
             "description": "Hạn mức số lượt gọi LLM / tháng của cả hệ thống; trống = không giới hạn."
-          },
-          "provider": {
-            "$ref": "#/components/schemas/Provider"
           },
           "updated_at": {
             "type": "string",
@@ -5411,6 +6258,19 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "AiTestInput": {
+        "type": "object",
+        "properties": {
+          "key_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Key để thử; trống = key đang bật đầu tiên (hoặc không key nếu Ollama tự host)."
           }
         }
       },
@@ -5839,6 +6699,40 @@
               "$ref": "#/components/schemas/UsageBreakdown"
             },
             "description": "Chi tiết tháng đang xem theo agent × chi nhánh, nhiều lượt gọi trước."
+          },
+          "totals": {
+            "$ref": "#/components/schemas/UsageTotals"
+          }
+        }
+      },
+      "ChainUsageRow": {
+        "type": "object",
+        "description": "Lượng dùng của 1 chuỗi trong tháng.",
+        "required": [
+          "chain_id",
+          "chain_name",
+          "owner_user_id",
+          "owner_email",
+          "agents",
+          "totals"
+        ],
+        "properties": {
+          "agents": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Số agent đã gọi AI trong tháng."
+          },
+          "chain_id": {
+            "$ref": "#/components/schemas/ChainId"
+          },
+          "chain_name": {
+            "type": "string"
+          },
+          "owner_email": {
+            "type": "string"
+          },
+          "owner_user_id": {
+            "$ref": "#/components/schemas/UserId"
           },
           "totals": {
             "$ref": "#/components/schemas/UsageTotals"
@@ -6294,6 +7188,63 @@
           }
         }
       },
+      "KeyUsageRow": {
+        "type": "object",
+        "description": "Lượng dùng theo nhà cung cấp × key trong tháng.",
+        "required": [
+          "provider_id",
+          "provider_label",
+          "deleted",
+          "calls",
+          "errors",
+          "tokens_in",
+          "tokens_out"
+        ],
+        "properties": {
+          "calls": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "deleted": {
+            "type": "boolean",
+            "description": "Key / nhà cung cấp đã bị xoá."
+          },
+          "errors": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "key_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Trống = gọi không cần key (Ollama tự host)."
+          },
+          "key_label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "provider_label": {
+            "type": "string",
+            "description": "Tên nhà cung cấp lúc dùng (còn khi đã xoá)."
+          },
+          "tokens_in": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tokens_out": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "KnowledgeRef": {
         "type": "object",
         "description": "Đoạn tri thức được đưa vào prompt.",
@@ -6505,6 +7456,13 @@
           }
         }
       },
+      "MoveDirection": {
+        "type": "string",
+        "enum": [
+          "up",
+          "down"
+        ]
+      },
       "MyMembership": {
         "type": "object",
         "description": "Quyền của tôi trong chuỗi.",
@@ -6649,7 +7607,11 @@
       "Provider": {
         "type": "string",
         "enum": [
-          "ollama"
+          "ollama",
+          "openai",
+          "anthropic",
+          "gemini",
+          "openai_compatible"
         ]
       },
       "ReauthInput": {
@@ -7410,7 +8372,7 @@
     },
     {
       "name": "org",
-      "description": "Chuỗi, chi nhánh, thành viên, quyền"
+      "description": "Doanh nghiệp, chi nhánh, thành viên, quyền"
     },
     {
       "name": "knowledge",
@@ -7418,7 +8380,7 @@
     },
     {
       "name": "ai",
-      "description": "AI chung, lượng dùng AI"
+      "description": "AI của hệ thống, lượng dùng AI"
     },
     {
       "name": "agents",

@@ -139,7 +139,7 @@ pub async fn create_role(
     if count >= MAX_ROLES {
         return Err(ApiError::conflict(
             "too_many_roles",
-            format!("Mỗi chuỗi tối đa {MAX_ROLES} vai mẫu."),
+            format!("Mỗi doanh nghiệp tối đa {MAX_ROLES} vai mẫu."),
         ));
     }
     let id = Uuid::now_v7();

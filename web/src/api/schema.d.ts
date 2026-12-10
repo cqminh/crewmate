@@ -4,25 +4,43 @@
  */
 
 export interface paths {
-    "/api/admin/ai": {
+    "/api/admin/ai/providers": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Cấu hình AI chung (admin). */
-        get: operations["get_settings"];
-        /** Sửa cấu hình AI chung (admin, cần xác nhận lại mật khẩu). Ghi nhật ký admin (không ghi key). */
-        put: operations["update_settings"];
-        post?: never;
+        /** Danh sách nhà cung cấp + key (admin). */
+        get: operations["list_providers"];
+        put?: never;
+        /** Thêm nhà cung cấp (vào cuối thứ tự dùng). */
+        post: operations["create_provider"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/admin/ai/test": {
+    "/api/admin/ai/providers/{provider_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Sửa nhà cung cấp. */
+        put: operations["update_provider"];
+        post?: never;
+        /** Xoá nhà cung cấp cùng mọi key của nó (số liệu lượng dùng giữ lại). */
+        delete: operations["delete_provider"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ai/providers/{provider_id}/keys": {
         parameters: {
             query?: never;
             header?: never;
@@ -31,8 +49,98 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Thử kết nối bằng cấu hình đã lưu (kể cả khi công tắc tổng đang tắt). Không tính vào lượng dùng. */
-        post: operations["test_connection"];
+        /** Thêm key cho nhà cung cấp (không giới hạn số key, tối đa 50 cho an toàn). */
+        post: operations["add_key"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ai/providers/{provider_id}/keys/{key_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Xoá key (bản mã bị xoá khỏi DB; số liệu lượng dùng giữ lại). */
+        delete: operations["delete_key"];
+        options?: never;
+        head?: never;
+        /** Đổi tên / bật / tắt key. */
+        patch: operations["update_key"];
+        trace?: never;
+    };
+    "/api/admin/ai/providers/{provider_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Đổi thứ tự dùng (lên = được dùng trước). */
+        post: operations["move_provider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ai/providers/{provider_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Thử kết nối 1 nhà cung cấp (với 1 key cụ thể hoặc key đang bật đầu tiên), kể cả khi đang tắt.
+         *     Không tính vào lượng dùng.
+         */
+        post: operations["test_provider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ai/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cài đặt chung của AI hệ thống (admin). */
+        get: operations["get_settings"];
+        /** Sửa cài đặt chung (admin, cần xác nhận lại mật khẩu). Ghi nhật ký admin. */
+        put: operations["update_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ai/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Báo cáo sử dụng AI của cả hệ thống theo tháng (admin). */
+        get: operations["usage_report"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1130,6 +1238,36 @@ export interface components {
             /** @description `active` | `locked`. */
             status: string;
         };
+        AdminUsageReport: {
+            /** Format: int64 */
+            active_agents: number;
+            /**
+             * Format: int64
+             * @description Số chuỗi / agent có dùng AI trong tháng.
+             */
+            active_chains: number;
+            by_key: components["schemas"]["KeyUsageRow"][];
+            /**
+             * Format: int64
+             * @description Lượt gọi lỗi (theo nhà cung cấp × key).
+             */
+            errors: number;
+            /** @description Tháng đang xem, `YYYY-MM`. */
+            month: string;
+            /**
+             * Format: int64
+             * @description Hạn mức lượt gọi / tháng của hệ thống; trống = không giới hạn.
+             */
+            monthly_limit?: number | null;
+            /** @description 12 tháng gần nhất có dữ liệu, mới nhất trước (gồm Chạy thử). */
+            months: components["schemas"]["MonthUsage"][];
+            /** @description Lượt Chạy thử của chủ chuỗi / nhân viên (vẫn tốn token). */
+            test_totals: components["schemas"]["UsageTotals"];
+            /** @description Chuỗi dùng nhiều token nhất trong tháng. */
+            top_chains: components["schemas"]["ChainUsageRow"][];
+            /** @description Lượt chạy thật (không gồm Chạy thử). */
+            totals: components["schemas"]["UsageTotals"];
+        };
         AdminUserDetail: {
             chains: components["schemas"]["UserChainView"][];
             user: components["schemas"]["AdminUserView"];
@@ -1255,43 +1393,122 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
-        /** @description Sửa cấu hình AI chung. `api_key` bỏ trống = giữ key cũ; `clear_key` = xoá key đã lưu. */
-        AiSettingsInput: {
-            api_key?: components["schemas"]["SecretString"] | null;
-            base_prompt: string;
+        AiKeyInput: {
+            api_key: components["schemas"]["SecretString"];
+            label: string;
+        };
+        AiKeyPatch: {
+            enabled?: boolean | null;
+            label?: string | null;
+        };
+        AiKeyView: {
+            /**
+             * Format: int64
+             * @description Tháng này (giờ VN).
+             */
+            calls_this_month: number;
+            /** Format: date-time */
+            created_at: string;
+            enabled: boolean;
+            /** Format: int64 */
+            errors_this_month: number;
+            /** Format: uuid */
+            id: string;
+            /** @description 4 ký tự cuối của key. */
+            key_hint: string;
+            label: string;
+            /** @description Lỗi gần nhất khi gọi bằng key này (đã cắt ngắn, không chứa key). */
+            last_error?: string | null;
+            /** Format: date-time */
+            last_error_at?: string | null;
+            /** Format: date-time */
+            last_used_at?: string | null;
+            /** Format: int64 */
+            tokens_this_month: number;
+        };
+        AiProviderInput: {
             base_url: string;
-            clear_key?: boolean;
+            enabled?: boolean;
+            kind: components["schemas"]["Provider"];
+            model: string;
+            name: string;
+        };
+        /** @description 1 loại nhà cung cấp, kèm giá trị gợi ý khi thêm mới. */
+        AiProviderKind: {
+            default_base_url: string;
+            default_model: string;
+            kind: components["schemas"]["Provider"];
+            label: string;
+        };
+        AiProviderMove: {
+            direction: components["schemas"]["MoveDirection"];
+        };
+        /** @description Sửa nhà cung cấp (không đổi loại: key của loại này có thể không dùng được cho loại khác). */
+        AiProviderUpdate: {
+            base_url: string;
             enabled: boolean;
             model: string;
+            name: string;
+        };
+        AiProviderView: {
+            base_url: string;
+            /**
+             * Format: int64
+             * @description Tháng này, mọi key (kể cả key đã xoá).
+             */
+            calls_this_month: number;
+            enabled: boolean;
+            /** Format: uuid */
+            id: string;
+            /** @description Chạy được không cần key (Ollama tự host). */
+            keyless_ok: boolean;
+            keys: components["schemas"]["AiKeyView"][];
+            kind: components["schemas"]["Provider"];
+            kind_label: string;
+            model: string;
+            name: string;
+            /** Format: int64 */
+            tokens_this_month: number;
+            /** @description Đang bật và có key bật (hoặc không cần key) → được dùng. */
+            usable: boolean;
+        };
+        AiProvidersPage: {
+            /** @description Server có khoá mã hoá (`TOKEN_ENCRYPTION_KEYS`) → lưu key được. */
+            encryption_ready: boolean;
+            kinds: components["schemas"]["AiProviderKind"][];
+            /** @description Theo thứ tự dùng: đầu = chính, sau = dự phòng. */
+            providers: components["schemas"]["AiProviderView"][];
+        };
+        AiSettingsInput: {
+            base_prompt: string;
+            enabled: boolean;
             /** Format: int64 */
             monthly_limit?: number | null;
-            provider: components["schemas"]["Provider"];
         };
-        /** @description Cấu hình AI chung. Không bao giờ có key, chỉ 4 ký tự cuối. */
+        /** @description Cài đặt chung của AI hệ thống (key / nhà cung cấp ở `/api/admin/ai/providers`). */
         AiSettingsView: {
             base_prompt: string;
-            base_url: string;
             /**
              * Format: int64
              * @description Số lượt gọi LLM tháng này (giờ VN), cả hệ thống.
              */
             calls_this_month: number;
             enabled: boolean;
-            /** @description Server có khoá mã hoá (`TOKEN_ENCRYPTION_KEYS`) → lưu key được. */
-            encryption_ready: boolean;
-            has_key: boolean;
-            /** @description 4 ký tự cuối của key. */
-            key_hint?: string | null;
-            model: string;
             /**
              * Format: int64
              * @description Hạn mức số lượt gọi LLM / tháng của cả hệ thống; trống = không giới hạn.
              */
             monthly_limit?: number | null;
-            provider: components["schemas"]["Provider"];
             /** Format: date-time */
             updated_at: string;
             updated_by_name?: string | null;
+        };
+        AiTestInput: {
+            /**
+             * Format: uuid
+             * @description Key để thử; trống = key đang bật đầu tiên (hoặc không key nếu Ollama tự host).
+             */
+            key_id?: string | null;
         };
         AiTestResult: {
             error?: string | null;
@@ -1428,6 +1645,19 @@ export interface components {
             months: components["schemas"]["MonthUsage"][];
             /** @description Chi tiết tháng đang xem theo agent × chi nhánh, nhiều lượt gọi trước. */
             rows: components["schemas"]["UsageBreakdown"][];
+            totals: components["schemas"]["UsageTotals"];
+        };
+        /** @description Lượng dùng của 1 chuỗi trong tháng. */
+        ChainUsageRow: {
+            /**
+             * Format: int64
+             * @description Số agent đã gọi AI trong tháng.
+             */
+            agents: number;
+            chain_id: components["schemas"]["ChainId"];
+            chain_name: string;
+            owner_email: string;
+            owner_user_id: components["schemas"]["UserId"];
             totals: components["schemas"]["UsageTotals"];
         };
         ChangePasswordInput: {
@@ -1583,6 +1813,29 @@ export interface components {
             permissions: components["schemas"]["Permission"][];
             status: components["schemas"]["InvitationStatus"];
         };
+        /** @description Lượng dùng theo nhà cung cấp × key trong tháng. */
+        KeyUsageRow: {
+            /** Format: int64 */
+            calls: number;
+            /** @description Key / nhà cung cấp đã bị xoá. */
+            deleted: boolean;
+            /** Format: int64 */
+            errors: number;
+            /**
+             * Format: uuid
+             * @description Trống = gọi không cần key (Ollama tự host).
+             */
+            key_id?: string | null;
+            key_label?: string | null;
+            /** Format: uuid */
+            provider_id: string;
+            /** @description Tên nhà cung cấp lúc dùng (còn khi đã xoá). */
+            provider_label: string;
+            /** Format: int64 */
+            tokens_in: number;
+            /** Format: int64 */
+            tokens_out: number;
+        };
         /** @description Đoạn tri thức được đưa vào prompt. */
         KnowledgeRef: {
             doc_id: components["schemas"]["DocId"];
@@ -1651,6 +1904,8 @@ export interface components {
             month: string;
             totals: components["schemas"]["UsageTotals"];
         };
+        /** @enum {string} */
+        MoveDirection: "up" | "down";
         /** @description Quyền của tôi trong chuỗi. */
         MyMembership: {
             /** @description Mọi chi nhánh (kể cả chi nhánh mở sau này). */
@@ -1700,7 +1955,7 @@ export interface components {
             voice?: string;
         };
         /** @enum {string} */
-        Provider: "ollama";
+        Provider: "ollama" | "openai" | "anthropic" | "gemini" | "openai_compatible";
         ReauthInput: {
             password: components["schemas"]["SecretString"];
         };
@@ -1943,6 +2198,419 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_providers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProvidersPage"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_provider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiProviderInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProvidersPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `reauth_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `too_many` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_provider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiProviderUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProvidersPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `reauth_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_provider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProvidersPage"];
+                };
+            };
+            /** @description `reauth_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    add_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiKeyInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProvidersPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `reauth_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `too_many` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `encryption_unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_id: string;
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProvidersPage"];
+                };
+            };
+            /** @description `reauth_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_id: string;
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiKeyPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProvidersPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `reauth_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    move_provider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiProviderMove"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProvidersPage"];
+                };
+            };
+            /** @description `reauth_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    test_provider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiTestInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiTestResult"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     get_settings: {
         parameters: {
             query?: never;
@@ -2016,20 +2684,14 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description `encryption_unavailable` */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
         };
     };
-    test_connection: {
+    usage_report: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description `YYYY-MM`; bỏ trống = tháng này (giờ VN). */
+                month?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2041,10 +2703,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AiTestResult"];
+                    "application/json": components["schemas"]["AdminUsageReport"];
                 };
             };
-            404: {
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2052,7 +2714,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            429: {
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

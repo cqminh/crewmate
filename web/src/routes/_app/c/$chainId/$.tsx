@@ -1,6 +1,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Construction } from "lucide-react";
+import { EmptyState } from "@/components/states";
 import { chainQuery } from "@/lib/org";
 
 export const Route = createFileRoute("/_app/c/$chainId/$")({
@@ -13,13 +14,10 @@ function Pending() {
   const { data: chain } = useSuspenseQuery(chainQuery(chainId));
   const menu = chain.menus.find((m) => m.key === _splat);
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{menu?.label ?? "Không tìm thấy trang"}</CardTitle>
-        <CardDescription>
-          {menu ? "Phần này đang được xây dựng." : "Trang không tồn tại hoặc bạn không có quyền xem."}
-        </CardDescription>
-      </CardHeader>
-    </Card>
+    <EmptyState
+      icon={Construction}
+      title={menu?.label ?? "Không tìm thấy trang"}
+      description={menu ? "Phần này đang được xây dựng." : "Trang không tồn tại hoặc bạn không có quyền xem."}
+    />
   );
 }

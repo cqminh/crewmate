@@ -32,12 +32,14 @@ async fn non_admins_get_404(pool: PgPool) {
         format!("/api/admin/users/{uid}"),
         "/api/admin/chains".to_owned(),
         "/api/admin/audit".to_owned(),
-        "/api/admin/ai".to_owned(),
+        "/api/admin/ai/settings".to_owned(),
+        "/api/admin/ai/providers".to_owned(),
+        "/api/admin/ai/usage".to_owned(),
     ];
     let posts = [
         format!("/api/admin/users/{uid}/lock"),
         format!("/api/admin/chains/{chain}/lock"),
-        "/api/admin/ai/test".to_owned(),
+        "/api/admin/ai/providers".to_owned(),
     ];
     for b in [&mut anon, &mut user] {
         for p in &gets {
@@ -50,7 +52,7 @@ async fn non_admins_get_404(pool: PgPool) {
                 "{p}"
             );
         }
-        let r = b.put("/api/admin/ai", json!({})).await;
+        let r = b.put("/api/admin/ai/settings", json!({})).await;
         assert_eq!(r.status, StatusCode::NOT_FOUND);
     }
     // Không có gì bị khoá.

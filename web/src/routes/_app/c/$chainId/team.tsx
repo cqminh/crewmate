@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { Link, createFileRoute } from "@tanstack/react-router";
-import { Copy, Plus } from "lucide-react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Bot, Copy, Mail, Pencil, Plus, RefreshCw, Shield, Trash2, UserMinus, Users } from "lucide-react";
+import { toast } from "sonner";
 import { api, ensureOk, errorMessage, unwrap } from "@/api/client";
 import {
   type AccessValue,
@@ -10,22 +11,15 @@ import {
   summarizeBranches,
   summarizePermissions,
 } from "@/components/access-form";
-import { Field, FormError } from "@/components/auth-layout";
+import { Field, FormError, FormNotice } from "@/components/auth-layout";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { PageHeader } from "@/components/page-header";
+import { RowMenu } from "@/components/row-menu";
 import { useWithReauth } from "@/components/reauth";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { EmptyState, LoadingRows } from "@/components/states";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -34,7 +28,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { FieldContent, FieldDescription, FieldLabel, Field as UiField } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   type Invitation,
   type Member,
@@ -53,20 +53,72 @@ export const Route = createFileRoute("/_app/c/$chainId/team")({
 function Team() {
   const { chainId } = Route.useParams();
   const { data: chain } = useSuspenseQuery(chainQuery(chainId));
+  const invitations = useQuery({ ...invitationsQuery(chainId), enabled: chain.me.is_owner });
+  const [inviting, setInviting] = useState(false);
+  const refresh = useRefreshTeam(chainId);
   if (!chain.menus.some((m) => m.key === "team")) {
-    return <p className="text-sm text-muted-foreground">Bạn không có quyền xem Đội ngũ.</p>;
+    return <FormNotice message="Bạn không có quyền xem Đội ngũ." />;
   }
+  const pending = invitations.data?.length ?? 0;
   return (
-    <div className="max-w-4xl space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Đội ngũ</h1>
-      <Members chainId={chainId} />
-      {chain.me.is_owner && <Invitations chainId={chainId} />}
-      <Roles chainId={chainId} />
+    <div className="space-y-6">
+      <PageHeader
+        title="Đội ngũ"
+        description="Người và agent cùng làm việc trong doanh nghiệp. Quyền gắn với từng doanh nghiệp, đổi quyền có hiệu lực ngay."
+        actions={
+          chain.me.is_owner && (
+            <Button onClick={() => setInviting(true)}>
+              <Plus /> Mời nhân viên
+            </Button>
+          )
+        }
+      />
+      <Tabs defaultValue="members">
+        <TabsList variant="line">
+          <TabsTrigger value="members">Thành viên</TabsTrigger>
+          {chain.me.is_owner && (
+            <TabsTrigger value="invitations">
+              Lời mời
+              {pending > 0 && (
+                <Badge variant="secondary" className="h-5 min-w-5 px-1.5">
+                  {pending}
+                </Badge>
+              )}
+            </TabsTrigger>
+          )}
+          <TabsTrigger value="roles">Vai mẫu</TabsTrigger>
+        </TabsList>
+        <TabsContent value="members" className="pt-4">
+          <Members chainId={chainId} onInvite={() => setInviting(true)} />
+        </TabsContent>
+        {chain.me.is_owner && (
+          <TabsContent value="invitations" className="pt-4">
+            <Invitations chainId={chainId} />
+          </TabsContent>
+        )}
+        <TabsContent value="roles" className="pt-4">
+          <Roles chainId={chainId} />
+        </TabsContent>
+      </Tabs>
+      {inviting && (
+        <InviteDialog
+          chainId={chainId}
+          onClose={() => {
+            setInviting(false);
+            refresh();
+          }}
+        />
+      )}
     </div>
   );
 }
 
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString("vi-VN");
+
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/);
+  return ((parts.at(-1)?.[0] ?? "") + (parts.length > 1 ? (parts[0]?.[0] ?? "") : "")).toUpperCase() || "?";
+}
 
 /** Làm mới mọi dữ liệu đội ngũ của chuỗi. */
 function useRefreshTeam(chainId: string) {
@@ -80,13 +132,13 @@ function useRefreshTeam(chainId: string) {
 
 // ---------- Thành viên ----------
 
-function Members({ chainId }: { chainId: string }) {
+function Members({ chainId, onInvite }: { chainId: string; onInvite: () => void }) {
   const { data: chain } = useSuspenseQuery(chainQuery(chainId));
   const members = useQuery(membersQuery(chainId));
   const branches = useQuery(branchesQuery(chainId));
   const refresh = useRefreshTeam(chainId);
   const withReauth = useWithReauth();
-  const [inviting, setInviting] = useState(false);
+  const navigate = useNavigate();
   const [editing, setEditing] = useState<Member | null>(null);
   const [removing, setRemoving] = useState<Member | null>(null);
   const owner = chain.me.is_owner;
@@ -100,86 +152,103 @@ function Members({ chainId }: { chainId: string }) {
           }),
         ),
       ),
-    onSettled: () => {
-      setRemoving(null);
-      refresh();
-    },
+    onSuccess: (_, m) => toast.success(`Đã gỡ ${m.display_name} khỏi doanh nghiệp`),
+    onError: (err) => toast.error(errorMessage(err)),
+    onSettled: refresh,
   });
 
+  if (members.isPending) return <LoadingRows />;
+  if (members.isError) return <FormError message={errorMessage(members.error)} />;
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-start gap-4">
-        <div className="flex-1 space-y-1.5">
-          <CardTitle>Thành viên</CardTitle>
-          <CardDescription>Quyền gắn với từng chuỗi: đổi quyền có hiệu lực ngay.</CardDescription>
-        </div>
-        {owner && (
-          <Button size="sm" onClick={() => setInviting(true)}>
-            <Plus /> Mời nhân viên
-          </Button>
-        )}
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {members.isPending && <p className="text-sm text-muted-foreground">Đang tải…</p>}
-        <FormError message={members.isError ? errorMessage(members.error) : null} />
-        <FormError message={remove.isError ? errorMessage(remove.error) : null} />
-        <ul className="divide-y">
-          {members.data?.map((m) => (
-            <li key={m.id} className="flex flex-wrap items-start gap-3 py-3">
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <p className="flex flex-wrap items-center gap-2 font-medium">
-                  {m.display_name}
-                  {m.is_owner && <Badge>Chủ chuỗi</Badge>}
-                  {m.is_me && <Badge variant="outline">Bạn</Badge>}
-                  {m.kind === "agent" && <Badge variant="secondary">Agent</Badge>}
-                  {m.status === "paused" && <Badge variant="secondary">Tạm dừng</Badge>}
-                </p>
-                {m.email && <p className="text-sm text-muted-foreground">{m.email}</p>}
-                {m.is_owner ? (
-                  <p className="text-xs text-muted-foreground">Mọi quyền, mọi chi nhánh</p>
-                ) : (
-                  <>
-                    <p className="text-xs text-muted-foreground">{summarizeBranches(m, branches.data ?? [])}</p>
-                    <p className="text-xs text-muted-foreground">{summarizePermissions(m.permissions, chain.menus)}</p>
-                  </>
-                )}
-              </div>
-              {m.kind === "agent" && (
-                <Button asChild variant="outline" size="sm">
-                  <Link to="/c/$chainId/agents/$agentId" params={{ chainId, agentId: m.id }}>
-                    Mở trang agent
-                  </Link>
-                </Button>
-              )}
-              {owner && !m.is_owner && m.kind !== "agent" && (
-                <div className="flex gap-2">
-                  <Button variant="outline" size="sm" onClick={() => setEditing(m)}>
-                    Sửa quyền
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => setRemoving(m)}>
-                    Gỡ
-                  </Button>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      </CardContent>
-
-      {inviting && (
-        <InviteDialog
-          chainId={chainId}
-          onClose={() => {
-            setInviting(false);
-            refresh();
-          }}
+    <div className="space-y-4">
+      <div className="overflow-hidden rounded-lg border">
+        <Table>
+          <TableHeader>
+            <TableRow className="bg-muted/50 hover:bg-muted/50">
+              <TableHead className="pl-4">Thành viên</TableHead>
+              <TableHead>Chi nhánh</TableHead>
+              <TableHead>Quyền</TableHead>
+              <TableHead className="w-12" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {members.data.map((m) => (
+              <TableRow key={m.id}>
+                <TableCell className="pl-4">
+                  <div className="flex items-center gap-3">
+                    <Avatar className="size-9">
+                      <AvatarFallback>
+                        {m.kind === "agent" ? <Bot className="size-4" /> : initials(m.display_name)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0">
+                      <p className="flex flex-wrap items-center gap-1.5 font-medium">
+                        {m.display_name}
+                        {m.is_owner && <Badge>Chủ</Badge>}
+                        {m.is_me && <Badge variant="outline">Bạn</Badge>}
+                        {m.kind === "agent" && <Badge variant="secondary">Agent</Badge>}
+                        {m.status === "paused" && <Badge variant="outline">Tạm dừng</Badge>}
+                      </p>
+                      {m.email && <p className="truncate text-xs text-muted-foreground">{m.email}</p>}
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell className="text-muted-foreground">
+                  {m.is_owner ? "Mọi chi nhánh" : summarizeBranches(m, branches.data ?? [])}
+                </TableCell>
+                <TableCell className="max-w-72 whitespace-normal text-muted-foreground">
+                  {m.is_owner ? "Mọi quyền" : summarizePermissions(m.permissions, chain.menus)}
+                </TableCell>
+                <TableCell className="pr-4 text-right">
+                  {m.kind === "agent" ? (
+                    <RowMenu label={`Thao tác với ${m.display_name}`}>
+                      <DropdownMenuItem
+                        onClick={() =>
+                          navigate({ to: "/c/$chainId/agents/$agentId", params: { chainId, agentId: m.id } })
+                        }
+                      >
+                        <Bot /> Mở trang agent
+                      </DropdownMenuItem>
+                    </RowMenu>
+                  ) : (
+                    owner &&
+                    !m.is_owner && (
+                      <RowMenu label={`Thao tác với ${m.display_name}`}>
+                        <DropdownMenuItem onClick={() => setEditing(m)}>
+                          <Shield /> Sửa quyền
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem variant="destructive" onClick={() => setRemoving(m)}>
+                          <UserMinus /> Gỡ khỏi doanh nghiệp
+                        </DropdownMenuItem>
+                      </RowMenu>
+                    )
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      {owner && members.data.length === 1 && (
+        <EmptyState
+          icon={Users}
+          title="Chưa có nhân viên nào"
+          description="Mời nhân viên qua email, chọn chi nhánh và quyền theo menu."
+          action={
+            <Button variant="outline" onClick={onInvite}>
+              <Plus /> Mời nhân viên
+            </Button>
+          }
         />
       )}
+
       {editing && (
         <EditMemberDialog
           chainId={chainId}
           member={editing}
           onDone={() => {
+            toast.success(`Đã lưu quyền của ${editing.display_name}`);
             setEditing(null);
             refresh();
           }}
@@ -187,23 +256,19 @@ function Members({ chainId }: { chainId: string }) {
         />
       )}
 
-      <AlertDialog open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Gỡ {removing?.display_name} khỏi chuỗi?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Người này mất quyền vào chuỗi ngay. Lịch sử và nhật ký vẫn giữ tên họ. Muốn cho vào lại thì mời lại.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Huỷ</AlertDialogCancel>
-            <AlertDialogAction disabled={remove.isPending} onClick={() => removing && remove.mutate(removing)}>
-              Gỡ thành viên
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </Card>
+      <ConfirmDialog
+        open={removing !== null}
+        title={`Gỡ ${removing?.display_name ?? ""} khỏi doanh nghiệp?`}
+        description="Người này mất quyền vào doanh nghiệp ngay. Lịch sử và nhật ký vẫn giữ tên họ. Muốn cho vào lại thì mời lại."
+        confirmLabel="Gỡ thành viên"
+        destructive
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => {
+          if (removing) remove.mutate(removing);
+          setRemoving(null);
+        }}
+      />
+    </div>
   );
 }
 
@@ -212,11 +277,18 @@ function RolePicker(props: { chainId: string; onPick: (r: Role) => void }) {
   const roles = useQuery(rolesQuery(props.chainId));
   if (!roles.data?.length) return null;
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-2 rounded-lg bg-muted/50 p-3">
       <p className="text-sm font-medium">Điền nhanh theo vai mẫu</p>
       <div className="flex flex-wrap gap-2">
         {roles.data.map((r) => (
-          <Button key={r.id} type="button" variant="outline" size="sm" onClick={() => props.onPick(r)}>
+          <Button
+            key={r.id}
+            type="button"
+            variant="outline"
+            size="sm"
+            className="bg-background"
+            onClick={() => props.onPick(r)}
+          >
             {r.name}
           </Button>
         ))}
@@ -308,7 +380,7 @@ function InviteDialog(props: { chainId: string; onClose: () => void }) {
               Huỷ
             </Button>
             <Button type="submit" disabled={invite.isPending}>
-              {invite.isPending ? "Đang gửi…" : "Gửi lời mời"}
+              {invite.isPending && <Spinner />} Gửi lời mời
             </Button>
           </DialogFooter>
         </form>
@@ -341,6 +413,7 @@ function InviteLinkDialog(props: { email: string; path: string; onClose: () => v
               try {
                 await navigator.clipboard.writeText(url);
                 setCopied(true);
+                toast.success("Đã chép link mời");
               } catch {
                 // http trong mạng nội bộ không có clipboard: người dùng tự chọn + sao chép ô trên.
               }
@@ -394,7 +467,7 @@ function EditMemberDialog(props: { chainId: string; member: Member; onDone: () =
               Huỷ
             </Button>
             <Button type="submit" disabled={save.isPending}>
-              {save.isPending ? "Đang lưu…" : "Lưu"}
+              {save.isPending && <Spinner />} Lưu
             </Button>
           </DialogFooter>
         </form>
@@ -424,6 +497,7 @@ function Invitations({ chainId }: { chainId: string }) {
       setSent({ email: data.invitation.email, path: data.invite_path });
       refresh();
     },
+    onError: (err) => toast.error(errorMessage(err)),
   });
   const revoke = useMutation({
     mutationFn: async (inv: Invitation) =>
@@ -432,69 +506,84 @@ function Invitations({ chainId }: { chainId: string }) {
           params: { path: { chain_id: chainId, invitation_id: inv.id } },
         }),
       ),
-    onSettled: () => {
-      setRevoking(null);
-      refresh();
-    },
+    onSuccess: (_, inv) => toast.success(`Đã huỷ lời mời gửi ${inv.email}`),
+    onError: (err) => toast.error(errorMessage(err)),
+    onSettled: refresh,
   });
 
-  if (!invitations.data?.length && !invitations.isError) return null;
+  if (invitations.isPending) return <LoadingRows />;
+  if (invitations.isError) return <FormError message={errorMessage(invitations.error)} />;
+  if (invitations.data.length === 0) {
+    return (
+      <EmptyState
+        icon={Mail}
+        title="Không có lời mời nào đang chờ"
+        description="Lời mời đã nhận, đã huỷ không hiện ở đây."
+      />
+    );
+  }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Lời mời đang chờ</CardTitle>
-        <CardDescription>Gửi lại = link mới, hạn 7 ngày tính lại; link cũ hết dùng được.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <FormError message={invitations.isError ? errorMessage(invitations.error) : null} />
-        <FormError message={resend.isError ? errorMessage(resend.error) : null} />
-        <FormError message={revoke.isError ? errorMessage(revoke.error) : null} />
-        <ul className="divide-y">
-          {invitations.data?.map((inv) => (
-            <li key={inv.id} className="flex flex-wrap items-start gap-3 py-3">
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <p className="flex flex-wrap items-center gap-2 font-medium">
-                  {inv.email}
+    <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">Gửi lại = link mới, hạn 7 ngày tính lại; link cũ hết dùng được.</p>
+      <div className="overflow-hidden rounded-lg border">
+        <Table>
+          <TableHeader>
+            <TableRow className="bg-muted/50 hover:bg-muted/50">
+              <TableHead className="pl-4">Email</TableHead>
+              <TableHead>Chi nhánh</TableHead>
+              <TableHead>Quyền</TableHead>
+              <TableHead>Hạn</TableHead>
+              <TableHead className="w-12" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {invitations.data.map((inv) => (
+              <TableRow key={inv.id}>
+                <TableCell className="pl-4 font-medium">{inv.email}</TableCell>
+                <TableCell className="text-muted-foreground">{summarizeBranches(inv, branches.data ?? [])}</TableCell>
+                <TableCell className="max-w-72 whitespace-normal text-muted-foreground">
+                  {summarizePermissions(inv.permissions, chain.menus)}
+                </TableCell>
+                <TableCell>
                   {inv.status === "expired" ? (
                     <Badge variant="destructive">Hết hạn</Badge>
                   ) : (
-                    <Badge variant="secondary">Hạn {formatDate(inv.expires_at)}</Badge>
+                    <span className="text-muted-foreground">{formatDate(inv.expires_at)}</span>
                   )}
-                </p>
-                <p className="text-xs text-muted-foreground">{summarizeBranches(inv, branches.data ?? [])}</p>
-                <p className="text-xs text-muted-foreground">{summarizePermissions(inv.permissions, chain.menus)}</p>
-              </div>
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" disabled={resend.isPending} onClick={() => resend.mutate(inv)}>
-                  Gửi lại
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => setRevoking(inv)}>
-                  Huỷ
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </CardContent>
+                </TableCell>
+                <TableCell className="pr-4 text-right">
+                  <RowMenu label={`Thao tác với lời mời ${inv.email}`}>
+                    <DropdownMenuItem disabled={resend.isPending} onClick={() => resend.mutate(inv)}>
+                      <RefreshCw /> Gửi lại
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem variant="destructive" onClick={() => setRevoking(inv)}>
+                      <Trash2 /> Huỷ lời mời
+                    </DropdownMenuItem>
+                  </RowMenu>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
 
       {sent && <InviteLinkDialog email={sent.email} path={sent.path} onClose={() => setSent(null)} />}
 
-      <AlertDialog open={revoking !== null} onOpenChange={(open) => !open && setRevoking(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Huỷ lời mời gửi {revoking?.email}?</AlertDialogTitle>
-            <AlertDialogDescription>Link mời đã gửi sẽ không dùng được nữa.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Không</AlertDialogCancel>
-            <AlertDialogAction disabled={revoke.isPending} onClick={() => revoking && revoke.mutate(revoking)}>
-              Huỷ lời mời
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </Card>
+      <ConfirmDialog
+        open={revoking !== null}
+        title={`Huỷ lời mời gửi ${revoking?.email ?? ""}?`}
+        description="Link mời đã gửi sẽ không dùng được nữa."
+        confirmLabel="Huỷ lời mời"
+        destructive
+        onCancel={() => setRevoking(null)}
+        onConfirm={() => {
+          if (revoking) revoke.mutate(revoking);
+          setRevoking(null);
+        }}
+      />
+    </div>
   );
 }
 
@@ -517,60 +606,75 @@ function Roles({ chainId }: { chainId: string }) {
           params: { path: { chain_id: chainId, role_id: r.id } },
         }),
       ),
-    onSettled: () => {
-      setDeleting(null);
-      refresh();
-    },
+    onSuccess: (_, r) => toast.success(`Đã xoá vai ${r.name}`),
+    onError: (err) => toast.error(errorMessage(err)),
+    onSettled: refresh,
   });
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-start gap-4">
-        <div className="flex-1 space-y-1.5">
-          <CardTitle>Vai mẫu</CardTitle>
-          <CardDescription>
-            Để điền nhanh quyền lúc mời / sửa thành viên. Sửa vai mẫu không đổi quyền của người đã được gán trước đó.
-          </CardDescription>
-        </div>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          Để điền nhanh quyền lúc mời / sửa thành viên. Sửa vai mẫu không đổi quyền của người đã được gán trước đó.
+        </p>
         {owner && (
           <Button size="sm" variant="outline" onClick={() => setEditing({ mode: "create" })}>
             <Plus /> Thêm vai
           </Button>
         )}
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <FormError message={roles.isError ? errorMessage(roles.error) : null} />
-        <FormError message={remove.isError ? errorMessage(remove.error) : null} />
-        <ul className="divide-y">
-          {roles.data?.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-start gap-3 py-3">
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <p className="font-medium">{r.name}</p>
-                <p className="text-xs text-muted-foreground">
-                  {r.all_branches ? "Mọi chi nhánh" : "Chọn chi nhánh lúc mời"}
-                </p>
-                <p className="text-xs text-muted-foreground">{summarizePermissions(r.permissions, chain.menus)}</p>
-              </div>
-              {owner && (
-                <div className="flex gap-2">
-                  <Button variant="outline" size="sm" onClick={() => setEditing({ mode: "edit", role: r })}>
-                    Sửa
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => setDeleting(r)}>
-                    Xoá
-                  </Button>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      </CardContent>
+      </div>
+      {roles.isPending && <LoadingRows />}
+      <FormError message={roles.isError ? errorMessage(roles.error) : null} />
+      {roles.data?.length === 0 && (
+        <EmptyState icon={Shield} title="Chưa có vai mẫu" description="Vd: Quản lý, Thu ngân, Nhân viên giao hàng." />
+      )}
+      {!!roles.data?.length && (
+        <div className="overflow-hidden rounded-lg border">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/50 hover:bg-muted/50">
+                <TableHead className="pl-4">Vai</TableHead>
+                <TableHead>Chi nhánh</TableHead>
+                <TableHead>Quyền</TableHead>
+                <TableHead className="w-12" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {roles.data.map((r) => (
+                <TableRow key={r.id}>
+                  <TableCell className="pl-4 font-medium">{r.name}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {r.all_branches ? "Mọi chi nhánh" : "Chọn lúc mời"}
+                  </TableCell>
+                  <TableCell className="max-w-80 whitespace-normal text-muted-foreground">
+                    {summarizePermissions(r.permissions, chain.menus)}
+                  </TableCell>
+                  <TableCell className="pr-4 text-right">
+                    {owner && (
+                      <RowMenu label={`Thao tác với vai ${r.name}`}>
+                        <DropdownMenuItem onClick={() => setEditing({ mode: "edit", role: r })}>
+                          <Pencil /> Sửa
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem variant="destructive" onClick={() => setDeleting(r)}>
+                          <Trash2 /> Xoá
+                        </DropdownMenuItem>
+                      </RowMenu>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
 
       {editing && (
         <RoleDialog
           chainId={chainId}
           editing={editing}
           onDone={() => {
+            toast.success("Đã lưu vai mẫu");
             setEditing(null);
             refresh();
           }}
@@ -578,21 +682,19 @@ function Roles({ chainId }: { chainId: string }) {
         />
       )}
 
-      <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Xoá vai mẫu {deleting?.name}?</AlertDialogTitle>
-            <AlertDialogDescription>Người đã được gán vai này vẫn giữ nguyên quyền.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Huỷ</AlertDialogCancel>
-            <AlertDialogAction disabled={remove.isPending} onClick={() => deleting && remove.mutate(deleting)}>
-              Xoá
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </Card>
+      <ConfirmDialog
+        open={deleting !== null}
+        title={`Xoá vai mẫu ${deleting?.name ?? ""}?`}
+        description="Người đã được gán vai này vẫn giữ nguyên quyền."
+        confirmLabel="Xoá"
+        destructive
+        onCancel={() => setDeleting(null)}
+        onConfirm={() => {
+          if (deleting) remove.mutate(deleting);
+          setDeleting(null);
+        }}
+      />
+    </div>
   );
 }
 
@@ -638,10 +740,13 @@ function RoleDialog(props: { chainId: string; editing: EditingRole; onDone: () =
           <Field id="role-name" label="Tên vai">
             <Input id="role-name" required maxLength={50} value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={allBranches} onCheckedChange={(v) => setAllBranches(v === true)} />
-            Mọi chi nhánh (không chọn: chọn chi nhánh lúc mời)
-          </label>
+          <UiField orientation="horizontal">
+            <FieldContent>
+              <FieldLabel htmlFor="role-all-branches">Mọi chi nhánh</FieldLabel>
+              <FieldDescription>Tắt: chọn chi nhánh lúc mời.</FieldDescription>
+            </FieldContent>
+            <Switch id="role-all-branches" checked={allBranches} onCheckedChange={setAllBranches} />
+          </UiField>
           <PermissionMatrix value={permissions} onChange={setPermissions} menus={chain.menus} />
           <FormError message={save.isError ? errorMessage(save.error) : null} />
           <DialogFooter>
@@ -649,7 +754,7 @@ function RoleDialog(props: { chainId: string; editing: EditingRole; onDone: () =
               Huỷ
             </Button>
             <Button type="submit" disabled={save.isPending}>
-              {save.isPending ? "Đang lưu…" : "Lưu"}
+              {save.isPending && <Spinner />} Lưu
             </Button>
           </DialogFooter>
         </form>

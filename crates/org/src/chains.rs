@@ -194,7 +194,7 @@ pub async fn create_chain(
         return Ok((StatusCode::OK, Json(summary(db, user.user_id, id).await?)));
     }
 
-    let name = validate::text(&input.name, "Tên chuỗi", 100, true)?;
+    let name = validate::text(&input.name, "Tên doanh nghiệp", 100, true)?;
     let phone = validate::phone(input.phone.as_deref())?;
     let catalog = org.catalog();
     let niche = catalog
@@ -226,7 +226,7 @@ pub async fn create_chain(
     if owned >= MAX_OWNED_CHAINS {
         return Err(ApiError::conflict(
             "too_many_chains",
-            format!("Mỗi tài khoản làm chủ tối đa {MAX_OWNED_CHAINS} chuỗi."),
+            format!("Mỗi tài khoản làm chủ tối đa {MAX_OWNED_CHAINS} doanh nghiệp."),
         ));
     }
 
@@ -424,7 +424,7 @@ pub async fn update_chain(
     Json(input): Json<UpdateChainInput>,
 ) -> ApiResult<Json<ChainSummary>> {
     ctx.require_owner()?;
-    let name = validate::text(&input.name, "Tên chuỗi", 100, true)?;
+    let name = validate::text(&input.name, "Tên doanh nghiệp", 100, true)?;
     let phone = validate::phone(input.phone.as_deref())?;
     let db = org.db();
 

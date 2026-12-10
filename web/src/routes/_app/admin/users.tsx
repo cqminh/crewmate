@@ -2,13 +2,18 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { api, ensureOk, errorMessage } from "@/api/client";
+import { UserCog } from "lucide-react";
+import { toast } from "sonner";
 import { FormError } from "@/components/auth-layout";
+import { PageHeader } from "@/components/page-header";
+import { EmptyState, LoadingRows } from "@/components/states";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Pager, SearchInput } from "@/components/list-controls";
 import { useWithReauth } from "@/components/reauth";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { type AdminUser, adminUserQuery, adminUsersQuery } from "@/lib/admin";
 import { formatDateTime } from "@/lib/audit";
 
@@ -29,16 +34,22 @@ function Users() {
     mutationFn: (u: AdminUser) =>
       withReauth(async () =>
         ensureOk(
-          await api.POST(u.status === "locked" ? "/api/admin/users/{user_id}/unlock" : "/api/admin/users/{user_id}/lock", {
-            params: { path: { user_id: u.id } },
-          }),
+          await api.POST(
+            u.status === "locked" ? "/api/admin/users/{user_id}/unlock" : "/api/admin/users/{user_id}/lock",
+            {
+              params: { path: { user_id: u.id } },
+            },
+          ),
         ),
       ),
+    onSuccess: (_, u) => toast.success(u.status === "locked" ? `Đã mở khoá ${u.email}` : `Đã khoá ${u.email}`),
+    onError: (err) => toast.error(errorMessage(err)),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["admin"] }),
   });
 
   return (
     <div className="space-y-4">
+      <PageHeader title="Người dùng" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SearchInput
           placeholder="Tìm theo email / tên"
@@ -49,69 +60,74 @@ function Users() {
         />
         {users.data && <Pager page={users.data.page} onPage={setPage} />}
       </div>
-      <FormError message={users.isError ? errorMessage(users.error) : toggle.isError ? errorMessage(toggle.error) : null} />
-      <div className="overflow-x-auto rounded-md border">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/50 text-left text-muted-foreground">
-            <tr>
-              <th className="px-3 py-2 font-normal">Email</th>
-              <th className="px-3 py-2 font-normal">Tên</th>
-              <th className="px-3 py-2 font-normal">Đăng nhập cuối</th>
-              <th className="px-3 py-2 text-right font-normal">Làm chủ / tham gia</th>
-              <th className="px-3 py-2 font-normal">Trạng thái</th>
-              <th className="px-3 py-2" />
-            </tr>
-          </thead>
-          <tbody>
-            {users.data?.items.map((u) => (
-              <tr key={u.id} className="border-t">
-                <td className="px-3 py-2">
-                  {u.email}
-                  {!u.email_verified && <span className="ml-1 text-xs text-muted-foreground">(chưa xác minh)</span>}
-                </td>
-                <td className="px-3 py-2">{u.name}</td>
-                <td className="px-3 py-2 text-muted-foreground">
-                  {u.last_login_at ? formatDateTime(u.last_login_at) : "—"}
-                </td>
-                <td className="px-3 py-2 text-right">
-                  {u.owned_chains} / {u.joined_chains}
-                </td>
-                <td className="px-3 py-2">
-                  <div className="flex gap-1">
-                    {u.system_role === "admin" && <Badge variant="secondary">Admin</Badge>}
-                    {u.status === "locked" ? (
-                      <Badge variant="destructive">Đã khoá</Badge>
-                    ) : (
-                      <Badge variant="outline">Hoạt động</Badge>
+      <FormError message={users.isError ? errorMessage(users.error) : null} />
+      {users.isPending && <LoadingRows rows={5} />}
+      {users.data?.items.length === 0 && <EmptyState icon={UserCog} title="Không có người dùng nào" />}
+      {!!users.data?.items.length && (
+        <div className="overflow-hidden rounded-lg border">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/50 hover:bg-muted/50">
+                <TableHead className="pl-4">Email</TableHead>
+                <TableHead>Tên</TableHead>
+                <TableHead>Đăng nhập cuối</TableHead>
+                <TableHead className="text-right">Làm chủ / tham gia</TableHead>
+                <TableHead>Trạng thái</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {users.data?.items.map((u) => (
+                <TableRow key={u.id}>
+                  <TableCell className="pl-4 font-medium">
+                    {u.email}
+                    {!u.email_verified && (
+                      <span className="ml-1 text-xs font-normal text-muted-foreground">(chưa xác minh)</span>
                     )}
-                  </div>
-                </td>
-                <td className="px-3 py-2 text-right whitespace-nowrap">
-                  <Button size="sm" variant="ghost" onClick={() => setDetail(u.id)}>
-                    Chi tiết
-                  </Button>
-                  {u.system_role !== "admin" && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={toggle.isPending}
-                      onClick={() => (u.status === "locked" ? toggle.mutate(u) : setConfirm(u))}
-                    >
-                      {u.status === "locked" ? "Mở khoá" : "Khoá"}
+                  </TableCell>
+                  <TableCell>{u.name}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {u.last_login_at ? formatDateTime(u.last_login_at) : "—"}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {u.owned_chains} / {u.joined_chains}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex gap-1">
+                      {u.system_role === "admin" && <Badge variant="secondary">Admin</Badge>}
+                      {u.status === "locked" ? (
+                        <Badge variant="destructive">Đã khoá</Badge>
+                      ) : (
+                        <Badge variant="outline">Hoạt động</Badge>
+                      )}
+                    </div>
+                  </TableCell>
+                  <TableCell className="space-x-1 pr-4 text-right">
+                    <Button size="sm" variant="ghost" onClick={() => setDetail(u.id)}>
+                      Chi tiết
                     </Button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {users.data?.items.length === 0 && <p className="p-4 text-sm text-muted-foreground">Không có người dùng nào.</p>}
-      </div>
+                    {u.system_role !== "admin" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={toggle.isPending}
+                        onClick={() => (u.status === "locked" ? toggle.mutate(u) : setConfirm(u))}
+                      >
+                        {u.status === "locked" ? "Mở khoá" : "Khoá"}
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
 
       <ConfirmDialog
         open={confirm !== null}
         title={`Khoá ${confirm?.email ?? ""}?`}
-        description="Người này bị đăng xuất khỏi mọi thiết bị ngay và không đăng nhập được nữa. Chuỗi họ làm chủ vẫn chạy bình thường. Mở khoá lại được bất cứ lúc nào."
+        description="Người này bị đăng xuất khỏi mọi thiết bị ngay và không đăng nhập được nữa. Doanh nghiệp họ làm chủ vẫn chạy bình thường. Mở khoá lại được bất cứ lúc nào."
         confirmLabel="Khoá"
         destructive
         onCancel={() => setConfirm(null)}
@@ -129,41 +145,43 @@ function UserDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const detail = useQuery(adminUserQuery(id));
   const d = detail.data;
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{d?.user.name ?? "Người dùng"}</DialogTitle>
-          <DialogDescription>{d?.user.email}</DialogDescription>
-        </DialogHeader>
-        <FormError message={detail.isError ? errorMessage(detail.error) : null} />
-        {d && (
-          <div className="space-y-3 text-sm">
-            <p className="text-muted-foreground">
-              Tạo lúc {formatDateTime(d.user.created_at)} ·{" "}
-              {d.user.email_verified ? "đã xác minh email" : "chưa xác minh email"}
-            </p>
-            {d.chains.length === 0 ? (
-              <p className="text-muted-foreground">Chưa thuộc chuỗi nào.</p>
-            ) : (
-              <ul className="divide-y rounded-md border">
-                {d.chains.map((c) => (
-                  <li key={c.chain_id} className="flex items-center gap-2 px-3 py-2">
-                    <span className="font-medium">{c.chain_name}</span>
-                    <span className="text-muted-foreground">
-                      {c.is_owner ? "Chủ chuỗi" : c.member_status === "active" ? "Thành viên" : "Đã rời"}
-                    </span>
-                    {c.chain_status === "locked" && (
-                      <Badge variant="destructive" className="ml-auto">
-                        Chuỗi bị khoá
-                      </Badge>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
+    <Sheet open onOpenChange={(open) => !open && onClose()}>
+      <SheetContent className="sm:max-w-md">
+        <SheetHeader>
+          <SheetTitle>{d?.user.name ?? "Người dùng"}</SheetTitle>
+          <SheetDescription>{d?.user.email}</SheetDescription>
+        </SheetHeader>
+        <div className="space-y-3 px-4">
+          <FormError message={detail.isError ? errorMessage(detail.error) : null} />
+          {d && (
+            <div className="space-y-3 text-sm">
+              <p className="text-muted-foreground">
+                Tạo lúc {formatDateTime(d.user.created_at)} ·{" "}
+                {d.user.email_verified ? "đã xác minh email" : "chưa xác minh email"}
+              </p>
+              {d.chains.length === 0 ? (
+                <p className="text-muted-foreground">Chưa thuộc doanh nghiệp nào.</p>
+              ) : (
+                <ul className="divide-y rounded-lg border">
+                  {d.chains.map((c) => (
+                    <li key={c.chain_id} className="flex items-center gap-2 px-3 py-2">
+                      <span className="font-medium">{c.chain_name}</span>
+                      <span className="text-muted-foreground">
+                        {c.is_owner ? "Chủ" : c.member_status === "active" ? "Thành viên" : "Đã rời"}
+                      </span>
+                      {c.chain_status === "locked" && (
+                        <Badge variant="destructive" className="ml-auto">
+                          Doanh nghiệp bị khoá
+                        </Badge>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }

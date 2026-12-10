@@ -246,6 +246,6 @@ where
         roles::delete_role,
         chain_audit::list_chain_audit,
     ),
-    tags((name = "org", description = "Chuỗi, chi nhánh, thành viên, quyền"))
+    tags((name = "org", description = "Doanh nghiệp, chi nhánh, thành viên, quyền"))
 )]
 pub struct ApiDoc;

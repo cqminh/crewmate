@@ -1,8 +1,18 @@
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  FieldContent,
+  FieldDescription,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+  FieldTitle,
+  Field as UiField,
+} from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { Branch, Level, MenuView, Permission } from "@/lib/org";
-import { cn } from "cn";
 
 /** Phạm vi chi nhánh + quyền menu của 1 thành viên / lời mời / vai mẫu. */
 export type AccessValue = {
@@ -45,31 +55,41 @@ export function BranchScope(props: {
       branch_ids: on ? [...value.branch_ids, id] : value.branch_ids.filter((b) => b !== id),
     });
   return (
-    <fieldset className="grid gap-2">
-      <legend className="mb-2 text-sm font-medium">Chi nhánh</legend>
-      <label className="flex items-center gap-2 text-sm">
-        <Checkbox
+    <FieldSet className="gap-3">
+      <FieldLegend variant="label">Chi nhánh</FieldLegend>
+      <UiField orientation="horizontal">
+        <FieldContent>
+          <FieldLabel htmlFor={`${props.idPrefix}-all-branches`}>Mọi chi nhánh</FieldLabel>
+          <FieldDescription>Kể cả chi nhánh mở sau này.</FieldDescription>
+        </FieldContent>
+        <Switch
+          id={`${props.idPrefix}-all-branches`}
           checked={value.all_branches}
-          onCheckedChange={(v) => onChange({ ...value, all_branches: v === true })}
+          onCheckedChange={(on) => onChange({ ...value, all_branches: on })}
         />
-        Mọi chi nhánh (kể cả chi nhánh mở sau này)
-      </label>
+      </UiField>
       {!value.all_branches && (
-        <div className="grid gap-2 rounded-md border p-3">
+        <div className="grid gap-2 sm:grid-cols-2">
           {props.branches.map((b) => (
-            <label key={b.id} className="flex items-center gap-2 text-sm">
-              <Checkbox
-                id={`${props.idPrefix}-branch-${b.id}`}
-                checked={value.branch_ids.includes(b.id)}
-                onCheckedChange={(v) => toggle(b.id, v === true)}
-              />
-              {b.name}
-              {b.status === "closed" && <Badge variant="secondary">Đã đóng</Badge>}
-            </label>
+            <FieldLabel key={b.id} htmlFor={`${props.idPrefix}-branch-${b.id}`}>
+              <UiField orientation="horizontal">
+                <Checkbox
+                  id={`${props.idPrefix}-branch-${b.id}`}
+                  checked={value.branch_ids.includes(b.id)}
+                  onCheckedChange={(v) => toggle(b.id, v === true)}
+                />
+                <FieldContent>
+                  <FieldTitle>
+                    {b.name}
+                    {b.status === "closed" && <Badge variant="secondary">Đã đóng</Badge>}
+                  </FieldTitle>
+                </FieldContent>
+              </UiField>
+            </FieldLabel>
           ))}
         </div>
       )}
-    </fieldset>
+    </FieldSet>
   );
 }
 
@@ -83,40 +103,39 @@ export function PermissionMatrix(props: {
     props.onChange(level === "none" ? rest : [...rest, { menu, level }]);
   };
   return (
-    <fieldset className="grid gap-2">
-      <legend className="mb-2 text-sm font-medium">Quyền theo menu</legend>
-      <div className="divide-y rounded-md border">
+    <FieldSet className="gap-3">
+      <FieldLegend variant="label">Quyền theo menu</FieldLegend>
+      <div className="divide-y rounded-lg border">
         {assignableMenus(props.menus).map((m) => {
           const current = props.value.find((p) => p.menu === m.key)?.level ?? "none";
           return (
             <div key={m.key} className="flex flex-wrap items-center gap-2 px-3 py-2">
               <Label className="flex-1">{m.label}</Label>
-              <div role="radiogroup" aria-label={m.label} className="inline-flex rounded-md border p-0.5">
+              <ToggleGroup
+                aria-label={m.label}
+                variant="outline"
+                size="sm"
+                spacing={0}
+                value={[current]}
+                onValueChange={(v) => v[0] && set(m.key, v[0] as Level | "none")}
+              >
                 {(["none", "view", "edit"] as const).map((level) => (
-                  <button
+                  <ToggleGroupItem
                     key={level}
-                    type="button"
-                    role="radio"
-                    aria-checked={current === level}
-                    onClick={() => set(m.key, level)}
-                    className={cn(
-                      "rounded px-2.5 py-1 text-xs transition-colors",
-                      current === level
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                    )}
+                    value={level}
+                    className="px-3 aria-pressed:bg-primary aria-pressed:text-primary-foreground"
                   >
                     {LEVEL_LABEL[level]}
-                  </button>
+                  </ToggleGroupItem>
                 ))}
-              </div>
+              </ToggleGroup>
             </div>
           );
         })}
       </div>
-      <p className="text-xs text-muted-foreground">
-        Danh mục app, mời / gỡ thành viên, key, sửa thông tin chuỗi: chỉ chủ chuỗi làm được.
-      </p>
-    </fieldset>
+      <FieldDescription>
+        Danh mục app, mời / gỡ thành viên, key, sửa thông tin doanh nghiệp: chỉ chủ doanh nghiệp làm được.
+      </FieldDescription>
+    </FieldSet>
   );
 }

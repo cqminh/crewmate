@@ -46,7 +46,7 @@ pub const DEFAULT_FOLDER: &str = "Chung";
 static MANIFEST: AppManifest = AppManifest {
     id: APP_ID,
     name: "Tri thức",
-    summary: "Thư mục + tài liệu (FAQ, chính sách, thông tin tiệm) để agent tra cứu.",
+    summary: "Thư mục + tài liệu (FAQ, chính sách, thông tin doanh nghiệp) để agent tra cứu.",
     description_md: "Gõ / dán hoặc tải file .txt / .md. Mỗi tài liệu tối đa 50.000 ký tự.\n\n\
         Agent chỉ đọc các thư mục được gán cho nó, và chỉ trả lời theo tri thức có căn cứ.",
     category: Category::Core,

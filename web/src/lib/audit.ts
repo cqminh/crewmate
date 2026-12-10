@@ -1,7 +1,7 @@
 /** Tên tiếng Việt của các hành động trong nhật ký (`audit_log.action`). */
 export const ACTION_LABEL: Record<string, string> = {
-  "chain.create": "Tạo chuỗi",
-  "chain.update": "Sửa thông tin chuỗi",
+  "chain.create": "Tạo doanh nghiệp",
+  "chain.update": "Sửa thông tin doanh nghiệp",
   "branch.create": "Thêm chi nhánh",
   "branch.update": "Sửa chi nhánh",
   "branch.close": "Đóng chi nhánh",
@@ -33,12 +33,62 @@ export const ACTION_LABEL: Record<string, string> = {
   "agent.limit_reached": "Agent hết hạn mức",
   "admin.user.lock": "Khoá người dùng",
   "admin.user.unlock": "Mở khoá người dùng",
-  "admin.chain.lock": "Khoá chuỗi",
-  "admin.chain.unlock": "Mở khoá chuỗi",
-  "admin.ai.update": "Sửa AI chung",
+  "admin.chain.lock": "Khoá doanh nghiệp",
+  "admin.chain.unlock": "Mở khoá doanh nghiệp",
+  "admin.ai.update": "Sửa AI chung (bản cũ)",
+  "admin.ai.settings.update": "Sửa cài đặt chung AI",
+  "admin.ai.provider.create": "Thêm nhà cung cấp AI",
+  "admin.ai.provider.update": "Sửa nhà cung cấp AI",
+  "admin.ai.provider.move": "Đổi thứ tự nhà cung cấp AI",
+  "admin.ai.provider.delete": "Xoá nhà cung cấp AI",
+  "admin.ai.key.add": "Thêm API key",
+  "admin.ai.key.update": "Sửa / bật / tắt API key",
+  "admin.ai.key.delete": "Xoá API key",
   "admin.grant": "Cấp quyền admin (CLI)",
   "admin.revoke": "Thu quyền admin (CLI)",
 };
+
+/** Mã hành động trong nhật ký admin, kèm giải thích (popup "Mã hành động" ở trang Nhật ký admin). */
+export const ADMIN_ACTIONS: { group: string; items: { code: string; hint: string }[] }[] = [
+  {
+    group: "Người dùng",
+    items: [
+      { code: "admin.user.lock", hint: "Khoá tài khoản: đăng xuất mọi thiết bị ngay, không đăng nhập được nữa." },
+      { code: "admin.user.unlock", hint: "Mở khoá tài khoản đã khoá." },
+    ],
+  },
+  {
+    group: "Doanh nghiệp",
+    items: [
+      {
+        code: "admin.chain.lock",
+        hint: "Khoá doanh nghiệp: không ai vào được, agent dừng. Chủ doanh nghiệp thấy việc này.",
+      },
+      { code: "admin.chain.unlock", hint: "Mở khoá doanh nghiệp." },
+    ],
+  },
+  {
+    group: "AI của hệ thống",
+    items: [
+      { code: "admin.ai.settings.update", hint: "Đổi công tắc bật AI, hạn mức lượt gọi / tháng hoặc prompt nền." },
+      { code: "admin.ai.provider.create", hint: "Thêm nhà cung cấp AI (Ollama, OpenAI, Claude, Gemini…)." },
+      { code: "admin.ai.provider.update", hint: "Đổi tên, địa chỉ API, model hoặc bật / tắt nhà cung cấp." },
+      { code: "admin.ai.provider.move", hint: "Đổi thứ tự dùng (nhà cung cấp chính / dự phòng)." },
+      { code: "admin.ai.provider.delete", hint: "Xoá nhà cung cấp cùng mọi key của nó." },
+      { code: "admin.ai.key.add", hint: "Thêm API key cho 1 nhà cung cấp (nhật ký không ghi key)." },
+      { code: "admin.ai.key.update", hint: "Đổi tên, bật hoặc tắt 1 API key." },
+      { code: "admin.ai.key.delete", hint: "Xoá 1 API key." },
+      { code: "admin.ai.update", hint: "Sửa AI chung theo cách cũ (trước khi có nhiều nhà cung cấp)." },
+    ],
+  },
+  {
+    group: "Quyền admin",
+    items: [
+      { code: "admin.grant", hint: "Cấp quyền admin bằng lệnh trên máy chủ (npm run admin -- grant)." },
+      { code: "admin.revoke", hint: "Thu quyền admin bằng lệnh trên máy chủ (npm run admin -- revoke)." },
+    ],
+  },
+];
 
 export function actionLabel(action: string): string {
   return ACTION_LABEL[action] ?? action;
@@ -53,7 +103,7 @@ const KEY_LABEL: Record<string, string> = {
   model: "model",
   base_url: "địa chỉ API",
   monthly_limit: "hạn mức tháng",
-  provider: "provider",
+  provider: "nhà cung cấp",
   key: "key",
   kind: "loại",
   display_name: "tên",
@@ -65,6 +115,9 @@ const KEY_LABEL: Record<string, string> = {
   template: "mẫu",
   period: "kỳ",
   limit: "hạn mức",
+  keys: "số key",
+  position: "thứ tự",
+  base_prompt_changed: "đổi prompt nền",
 };
 
 function show(v: unknown): string {

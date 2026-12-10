@@ -166,7 +166,7 @@ pub async fn create_branch(
     if count >= MAX_BRANCHES {
         return Err(ApiError::conflict(
             "too_many_branches",
-            format!("Mỗi chuỗi tối đa {MAX_BRANCHES} chi nhánh."),
+            format!("Mỗi doanh nghiệp tối đa {MAX_BRANCHES} chi nhánh."),
         ));
     }
     let id = BranchId::new();

@@ -240,7 +240,7 @@ pub(crate) fn require_manage(ctx: &ChainCtx, row: &AgentRow) -> ApiResult<()> {
         Err(ApiError::new(
             axum::http::StatusCode::FORBIDDEN,
             "not_supervisor",
-            "Chỉ chủ chuỗi hoặc người phụ trách agent này làm được việc này.",
+            "Chỉ chủ doanh nghiệp hoặc người phụ trách agent này làm được việc này.",
         ))
     }
 }
@@ -461,7 +461,7 @@ impl Settings {
             return Err(ApiError::new(
                 axum::http::StatusCode::FORBIDDEN,
                 "over_cap",
-                "Vượt mức chủ chuỗi cho phép (tự chủ / hạn mức).",
+                "Vượt mức chủ doanh nghiệp cho phép (tự chủ / hạn mức).",
             ));
         }
         Ok(())
@@ -541,7 +541,7 @@ impl Caps {
             if !ok {
                 return Err(ApiError::bad_request(
                     "invalid_supervisor",
-                    "Người phụ trách phải là nhân viên đang hoạt động của chuỗi.",
+                    "Người phụ trách phải là nhân viên đang hoạt động của doanh nghiệp.",
                 ));
             }
         }

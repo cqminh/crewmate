@@ -36,7 +36,7 @@ impl AgentTool for SearchTool {
 
     fn schema(&self) -> ToolSchema {
         ToolSchema {
-            description: "Tìm thông tin của tiệm (chính sách, câu hỏi thường gặp, giờ mở cửa, địa chỉ…) \
+            description: "Tìm thông tin của doanh nghiệp (chính sách, câu hỏi thường gặp, giờ mở cửa, địa chỉ…) \
                 trong tri thức được giao. Dùng khi đoạn tri thức có sẵn chưa đủ để trả lời.",
             parameters: json!({
                 "type": "object",

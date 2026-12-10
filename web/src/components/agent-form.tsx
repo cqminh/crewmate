@@ -1,12 +1,27 @@
-import { Plus, X } from "lucide-react";
+import { Plus, TriangleAlert, X } from "lucide-react";
 import { BranchScope, PermissionMatrix, type AccessValue } from "@/components/access-form";
 import { Field } from "@/components/auth-layout";
 import { OpeningHoursEditor } from "@/components/branch-form";
+import { SimpleSelect } from "@/components/simple-select";
+import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  FieldContent,
+  FieldDescription,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+  FieldTitle,
+  Field as UiField,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  AUTONOMY_HINT,
   AUTONOMY_LABEL,
   AUTONOMY_ORDER,
   type AgentAccessInput,
@@ -17,12 +32,10 @@ import {
 } from "@/lib/agents";
 import type { Folder } from "@/lib/knowledge";
 import { type Branch, type Member, type MenuView, defaultHours } from "@/lib/org";
-import { cn } from "cn";
 
 const MAX_SAMPLES = 10;
-
-export const selectClass =
-  "h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50";
+/** Giá trị ô chọn "người phụ trách = chủ chuỗi" (API: `supervisor_id = null`). */
+const OWNER = "owner";
 
 /** Tên + nhân cách: xưng hô, giọng văn, câu mẫu. */
 export function PersonaFields(props: {
@@ -68,7 +81,11 @@ export function PersonaFields(props: {
           />
         </Field>
       </div>
-      <Field id="agent-voice" label="Giọng văn" hint="Mô tả ngắn, vd: thân thiện, lễ phép, hay dùng 'dạ', không dùng icon.">
+      <Field
+        id="agent-voice"
+        label="Giọng văn"
+        hint="Mô tả ngắn, vd: thân thiện, lễ phép, hay dùng 'dạ', không dùng icon."
+      >
         <Textarea
           id="agent-voice"
           rows={2}
@@ -78,12 +95,12 @@ export function PersonaFields(props: {
           onChange={(e) => setPersona({ voice: e.target.value })}
         />
       </Field>
-      <div className="grid gap-2">
-        <p className="text-sm font-medium">Câu mẫu</p>
-        <p className="text-xs text-muted-foreground">
+      <FieldSet className="gap-2">
+        <FieldLegend variant="label">Câu mẫu</FieldLegend>
+        <FieldDescription>
           Vài tin nhắn bạn hay gửi khách để agent học cách viết. Giá, tên hàng, lời hứa trong câu mẫu không được dùng
           làm dữ kiện.
-        </p>
+        </FieldDescription>
         {samples.map((s, i) => (
           <div key={i} className="flex gap-2">
             <Textarea
@@ -118,7 +135,7 @@ export function PersonaFields(props: {
             <Plus /> Thêm câu mẫu
           </Button>
         )}
-      </div>
+      </FieldSet>
     </div>
   );
 }
@@ -131,22 +148,27 @@ export function KnowledgePicker(props: {
   disabled?: boolean;
 }) {
   if (props.folders.length === 0) {
-    return <p className="text-sm text-muted-foreground">Chuỗi chưa có thư mục tri thức nào.</p>;
+    return <p className="text-sm text-muted-foreground">Doanh nghiệp chưa có thư mục tri thức nào.</p>;
   }
   return (
-    <div className="grid gap-2 rounded-md border p-3">
+    <div className="grid gap-2 sm:grid-cols-2">
       {props.folders.map((f) => (
-        <label key={f.id} className="flex items-center gap-2 text-sm">
-          <Checkbox
-            disabled={props.disabled}
-            checked={props.value.includes(f.id)}
-            onCheckedChange={(v) =>
-              props.onChange(v === true ? [...props.value, f.id] : props.value.filter((x) => x !== f.id))
-            }
-          />
-          {f.name}
-          <span className="text-xs text-muted-foreground">({f.doc_count} tài liệu)</span>
-        </label>
+        <FieldLabel key={f.id} htmlFor={`kn-${f.id}`}>
+          <UiField orientation="horizontal">
+            <Checkbox
+              id={`kn-${f.id}`}
+              disabled={props.disabled}
+              checked={props.value.includes(f.id)}
+              onCheckedChange={(v) =>
+                props.onChange(v === true ? [...props.value, f.id] : props.value.filter((x) => x !== f.id))
+              }
+            />
+            <FieldContent>
+              <FieldTitle>{f.name}</FieldTitle>
+              <FieldDescription>{f.doc_count} tài liệu</FieldDescription>
+            </FieldContent>
+          </UiField>
+        </FieldLabel>
       ))}
     </div>
   );
@@ -160,26 +182,32 @@ function AutonomyPicker(props: {
   label: string;
 }) {
   const maxIdx = props.max ? AUTONOMY_ORDER.indexOf(props.max) : AUTONOMY_ORDER.length - 1;
+  const name = props.label.replace(/\s+/g, "-");
   return (
-    <fieldset className="grid gap-2">
-      <legend className="mb-1 text-sm font-medium">{props.label}</legend>
-      {[...AUTONOMY_ORDER].reverse().map((a) => {
-        const over = AUTONOMY_ORDER.indexOf(a) > maxIdx;
-        return (
-          <label key={a} className={cn("flex items-center gap-2 text-sm", over && "opacity-50")}>
-            <input
-              type="radio"
-              name={props.label}
-              disabled={props.disabled || over}
-              checked={props.value === a}
-              onChange={() => props.onChange(a)}
-            />
-            {AUTONOMY_LABEL[a]}
-            {over && <span className="text-xs text-muted-foreground">(vượt mức chủ chuỗi cho phép)</span>}
-          </label>
-        );
-      })}
-    </fieldset>
+    <FieldSet>
+      <FieldLegend variant="label">{props.label}</FieldLegend>
+      <RadioGroup
+        value={props.value}
+        onValueChange={(v) => props.onChange(v as Autonomy)}
+        disabled={props.disabled}
+        className="grid gap-2 sm:grid-cols-3"
+      >
+        {[...AUTONOMY_ORDER].reverse().map((a) => {
+          const over = AUTONOMY_ORDER.indexOf(a) > maxIdx;
+          return (
+            <FieldLabel key={a} htmlFor={`${name}-${a}`}>
+              <UiField orientation="horizontal" data-disabled={props.disabled || over || undefined}>
+                <FieldContent>
+                  <FieldTitle>{AUTONOMY_LABEL[a]}</FieldTitle>
+                  <FieldDescription>{over ? "Vượt mức chủ doanh nghiệp cho phép." : AUTONOMY_HINT[a]}</FieldDescription>
+                </FieldContent>
+                <RadioGroupItem id={`${name}-${a}`} value={a} disabled={props.disabled || over} />
+              </UiField>
+            </FieldLabel>
+          );
+        })}
+      </RadioGroup>
+    </FieldSet>
   );
 }
 
@@ -196,7 +224,7 @@ export function LimitInput(props: {
     <Field
       id={props.id}
       label={props.label}
-      hint={props.max ? `Tối đa ${props.max} (chủ chuỗi đặt).` : "Bỏ trống = không giới hạn."}
+      hint={props.max ? `Tối đa ${props.max} (chủ doanh nghiệp đặt).` : "Bỏ trống = không giới hạn."}
     >
       <Input
         id={props.id}
@@ -250,19 +278,21 @@ export function OperationFields(props: {
       <p className="text-xs text-muted-foreground">
         Hết hạn mức → agent dừng nhận việc tới hôm sau / tháng sau, việc chuyển cho người. Chạy thử không tính.
       </p>
-      <div className="grid gap-2">
-        <label className="flex items-center gap-2 text-sm font-medium">
-          <Checkbox
+      <div className="grid gap-3">
+        <UiField orientation="horizontal">
+          <FieldContent>
+            <FieldLabel htmlFor="agent-schedule">Chỉ hoạt động theo giờ</FieldLabel>
+            <FieldDescription>Giờ Việt Nam. Tắt = hoạt động cả ngày.</FieldDescription>
+          </FieldContent>
+          <Switch
+            id="agent-schedule"
             disabled={disabled}
             checked={value.schedule != null}
-            onCheckedChange={(v) => onChange({ ...value, schedule: v === true ? defaultHours() : null })}
+            onCheckedChange={(on) => onChange({ ...value, schedule: on ? defaultHours() : null })}
           />
-          Chỉ hoạt động theo giờ (giờ Việt Nam)
-        </label>
-        {value.schedule ? (
+        </UiField>
+        {value.schedule && (
           <OpeningHoursEditor value={value.schedule} onChange={(schedule) => onChange({ ...value, schedule })} />
-        ) : (
-          <p className="text-xs text-muted-foreground">Không chọn = hoạt động cả ngày.</p>
         )}
       </div>
     </div>
@@ -301,38 +331,37 @@ export function AccessFields(props: {
           onChange={(permissions) => onChange({ ...value, permissions })}
         />
         {missing.length > 0 && (
-          <p className="rounded-md bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400">
-            Thiếu quyền, agent sẽ không dùng được:{" "}
-            {missing
-              .map((t) => `${t.label} (cần ${t.level === "edit" ? "sửa" : "xem"} ${t.menu_label ?? t.menu})`)
-              .join(", ")}
-            .
-          </p>
+          <Alert className="border-amber-500/40 text-amber-800 dark:text-amber-300">
+            <TriangleAlert />
+            <AlertTitle>Thiếu quyền, agent sẽ không dùng được</AlertTitle>
+            <AlertDescription>
+              {missing
+                .map((t) => `${t.label} (cần ${t.level === "edit" ? "sửa" : "xem"} ${t.menu_label ?? t.menu})`)
+                .join(", ")}
+            </AlertDescription>
+          </Alert>
         )}
-        <p className="text-xs text-muted-foreground">
-          Agent không làm được gì mà nhân viên cùng quyền không làm được.
-        </p>
+        <p className="text-xs text-muted-foreground">Agent không làm được gì mà nhân viên cùng quyền không làm được.</p>
       </div>
-      <Field id="agent-supervisor" label="Người phụ trách" hint="Người nhận báo cáo, quản lý agent trong mức bạn cho phép.">
-        <select
+      <Field
+        id="agent-supervisor"
+        label="Người phụ trách"
+        hint="Người nhận báo cáo, quản lý agent trong mức bạn cho phép."
+      >
+        <SimpleSelect
           id="agent-supervisor"
-          className={selectClass}
-          value={value.supervisor_id ?? ""}
-          onChange={(e) => onChange({ ...value, supervisor_id: e.target.value || null })}
-        >
-          <option value="">Chủ chuỗi (bạn)</option>
-          {humans
-            .filter((m) => !m.is_owner)
-            .map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.display_name}
-                {m.email ? ` (${m.email})` : ""}
-              </option>
-            ))}
-        </select>
+          value={value.supervisor_id ?? OWNER}
+          onChange={(v) => onChange({ ...value, supervisor_id: v === OWNER ? null : v })}
+          options={[
+            { value: OWNER, label: "Chủ (bạn)" },
+            ...humans
+              .filter((m) => !m.is_owner)
+              .map((m) => ({ value: m.id, label: m.email ? `${m.display_name} (${m.email})` : m.display_name })),
+          ]}
+        />
       </Field>
-      <fieldset className="grid gap-4 rounded-md border p-3">
-        <legend className="px-1 text-sm font-medium">Mức tối đa người phụ trách được chỉnh</legend>
+      <FieldSet className="rounded-lg border p-4">
+        <FieldLegend variant="label">Mức tối đa người phụ trách được chỉnh</FieldLegend>
         <AutonomyPicker
           label="Tự chủ cao nhất"
           value={value.autonomy_cap}
@@ -352,7 +381,18 @@ export function AccessFields(props: {
             onChange={(monthly_limit_cap) => onChange({ ...value, monthly_limit_cap })}
           />
         </div>
-      </fieldset>
+      </FieldSet>
     </div>
+  );
+}
+
+/** Trạng thái agent: chấm xanh = đang bật, xám = tạm dừng. */
+export function AgentStatusBadge({ status }: { status: string }) {
+  const on = status === "active";
+  return (
+    <Badge variant={on ? "secondary" : "outline"} className="gap-1.5">
+      <span className={on ? "size-1.5 rounded-full bg-emerald-500" : "size-1.5 rounded-full bg-muted-foreground"} />
+      {on ? "Đang bật" : "Tạm dừng"}
+    </Badge>
   );
 }

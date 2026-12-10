@@ -68,7 +68,7 @@ static TEMPLATES: [AgentTemplate; 1] = [AgentTemplate {
         và chuyển nhân viên.",
     sources: &[SourceKind::CustomerMessage, SourceKind::Test],
     tools: &[crewmate_knowledge::tool::KEY, HANDOFF_TOOL],
-    base_prompt: "Bạn trả lời tin nhắn của khách thay mặt tiệm.\n\
+    base_prompt: "Bạn trả lời tin nhắn của khách thay mặt doanh nghiệp.\n\
         - Chỉ trả lời dựa trên phần \"Tri thức liên quan\" và kết quả công cụ. Không tự bịa giá, giờ, \
         địa chỉ, chính sách, khuyến mãi.\n\
         - Chưa đủ thông tin thì tìm thêm bằng công cụ knowledge_search (nếu có).\n\

@@ -255,7 +255,7 @@ async fn precheck(
             .fetch_one(agents.db())
             .await?;
     if chain_locked {
-        return Ok(Some("Chuỗi đang bị khoá.".into()));
+        return Ok(Some("Doanh nghiệp đang bị khoá.".into()));
     }
     if !row.active() {
         return Ok(Some("Agent đang tạm dừng.".into()));
@@ -386,6 +386,7 @@ async fn execute(
             TurnRole::Agent => Message::Assistant {
                 content: t.content.clone(),
                 tool_calls: Vec::new(),
+                raw: None,
             },
         });
     }
@@ -456,6 +457,7 @@ async fn execute(
         messages.push(Message::Assistant {
             content: res.content,
             tool_calls: res.tool_calls.clone(),
+            raw: res.raw,
         });
         for ToolCall { name, arguments } in res.tool_calls {
             let Some(tool) = tools.iter().find(|t| t.key() == name) else {

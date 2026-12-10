@@ -78,7 +78,7 @@ impl InvitationStatus {
             Self::Revoked => ("invitation_revoked", "Lời mời này đã bị huỷ."),
             Self::Expired => (
                 "invitation_expired",
-                "Lời mời đã hết hạn. Hãy nhờ chủ chuỗi gửi lại.",
+                "Lời mời đã hết hạn. Hãy nhờ chủ doanh nghiệp gửi lại.",
             ),
         };
         Err(ApiError::new(StatusCode::GONE, code, message))
@@ -362,7 +362,7 @@ pub async fn create_invitation(
     if member {
         return Err(ApiError::conflict(
             "already_member",
-            "Email này đã là thành viên của chuỗi.",
+            "Email này đã là thành viên của doanh nghiệp.",
         ));
     }
     let pending: i64 = sqlx::query_scalar(
@@ -662,7 +662,7 @@ pub async fn accept_invitation(
         Some((_, status)) if status != "removed" => {
             return Err(ApiError::conflict(
                 "already_member",
-                "Bạn đã là thành viên của chuỗi này.",
+                "Bạn đã là thành viên của doanh nghiệp này.",
             ));
         }
         // Đã bị gỡ trước đây → mở lại dòng cũ (nhật ký cũ vẫn trỏ đúng người).

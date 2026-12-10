@@ -130,7 +130,7 @@ async fn setup(pool: &PgPool) -> T {
         .ai
         .with_client_factory(Arc::new(move |_| f.clone() as Arc<dyn LlmClient>));
     // Ollama tự host: không cần key.
-    sqlx::query("UPDATE ai_settings SET base_url = 'http://localhost:11434'")
+    sqlx::query("UPDATE ai_providers SET base_url = 'http://localhost:11434'")
         .execute(pool)
         .await
         .unwrap();
@@ -926,7 +926,7 @@ async fn live_runs_respect_status_schedule_limits_and_lock(pool: PgPool) {
         .unwrap();
     assert_eq!(
         live("6").await.reason.as_deref(),
-        Some("Chuỗi đang bị khoá.")
+        Some("Doanh nghiệp đang bị khoá.")
     );
     assert_eq!(fake.requests().len(), 3);
 }

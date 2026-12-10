@@ -98,7 +98,7 @@ fn member_id(path: Result<Path<MemberPath>, PathRejection>) -> ApiResult<MemberI
 fn owner_fixed() -> ApiError {
     ApiError::conflict(
         "owner_fixed",
-        "Chủ chuỗi luôn có mọi quyền, không sửa hay gỡ được.",
+        "Chủ doanh nghiệp luôn có mọi quyền, không sửa hay gỡ được.",
     )
 }
 

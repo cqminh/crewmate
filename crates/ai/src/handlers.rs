@@ -1,4 +1,4 @@
-//! API AI chung (admin) + lượng dùng AI của chuỗi (chủ chuỗi).
+//! API cài đặt chung của AI hệ thống (admin) + lượng dùng AI của chuỗi (chủ chuỗi). Kiểm đầu vào dùng chung.
 
 use std::time::Instant;
 
@@ -10,11 +10,10 @@ use chrono::{DateTime, NaiveDate, Utc};
 use crewmate_audit::{self as audit, Actor, Event};
 use crewmate_identity::CurrentUser;
 use crewmate_kernel::{
-    ApiError, ApiResult, SecretString,
+    ApiError, ApiResult,
     error::ErrorBody,
     http::ClientInfo,
     ids::{BranchId, ChainId, MemberId},
-    ratelimit::{self, Limit},
 };
 use crewmate_org::ChainCtx;
 use serde::{Deserialize, Serialize};
@@ -22,50 +21,32 @@ use serde_json::{Map, Value, json};
 use utoipa::{IntoParams, ToSchema};
 
 use crate::{
-    Ai, KEY_PURPOSE, Provider, Unavailable, calls_this_month,
+    Ai, calls_this_month,
     llm::{ChatRequest, Message},
     load_settings, this_month,
 };
 
-/// Thử kết nối: tối đa 10 lần / phút / admin.
-const TEST_PER_ADMIN: Limit = Limit::new(10, 60);
 const MAX_BASE_PROMPT: usize = 10_000;
 const MAX_LIMIT: i64 = 1_000_000_000;
 
-/// Cấu hình AI chung. Không bao giờ có key, chỉ 4 ký tự cuối.
+/// Cài đặt chung của AI hệ thống (key / nhà cung cấp ở `/api/admin/ai/providers`).
 #[derive(Serialize, ToSchema)]
 pub struct AiSettingsView {
-    pub provider: Provider,
-    pub base_url: String,
-    pub model: String,
-    pub has_key: bool,
-    /// 4 ký tự cuối của key.
-    pub key_hint: Option<String>,
     pub base_prompt: String,
     pub enabled: bool,
     /// Hạn mức số lượt gọi LLM / tháng của cả hệ thống; trống = không giới hạn.
     pub monthly_limit: Option<i64>,
     /// Số lượt gọi LLM tháng này (giờ VN), cả hệ thống.
     pub calls_this_month: i64,
-    /// Server có khoá mã hoá (`TOKEN_ENCRYPTION_KEYS`) → lưu key được.
-    pub encryption_ready: bool,
     pub updated_at: DateTime<Utc>,
     pub updated_by_name: Option<String>,
 }
 
-/// Sửa cấu hình AI chung. `api_key` bỏ trống = giữ key cũ; `clear_key` = xoá key đã lưu.
 #[derive(Deserialize, ToSchema)]
 pub struct AiSettingsInput {
-    pub provider: Provider,
-    pub base_url: String,
-    pub model: String,
     pub base_prompt: String,
     pub enabled: bool,
     pub monthly_limit: Option<i64>,
-    #[serde(default)]
-    pub api_key: Option<SecretString>,
-    #[serde(default)]
-    pub clear_key: bool,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -80,30 +61,24 @@ pub struct AiTestResult {
 async fn view(ai: &Ai) -> ApiResult<AiSettingsView> {
     let s = load_settings(ai.db()).await?;
     Ok(AiSettingsView {
-        provider: Provider::parse(&s.provider),
-        has_key: s.api_key_enc.is_some(),
-        key_hint: s.key_hint,
-        base_url: s.base_url,
-        model: s.model,
         base_prompt: s.base_prompt,
         enabled: s.enabled,
         monthly_limit: s.monthly_limit,
         calls_this_month: calls_this_month(ai.db()).await?,
-        encryption_ready: ai.cipher().is_some(),
         updated_at: s.updated_at,
         updated_by_name: s.updated_by_name,
     })
 }
 
-/// Cấu hình AI chung (admin).
-#[utoipa::path(get, path = "/api/admin/ai", tag = "admin",
+/// Cài đặt chung của AI hệ thống (admin).
+#[utoipa::path(get, path = "/api/admin/ai/settings", tag = "admin",
     responses((status = 200, body = AiSettingsView), (status = 404, body = ErrorBody)))]
 pub async fn get_settings(State(ai): State<Ai>) -> ApiResult<Json<AiSettingsView>> {
     Ok(Json(view(&ai).await?))
 }
 
 /// Địa chỉ API của provider: https (dev cho phép http để dùng Ollama trên máy), không kèm tài khoản / query.
-fn validate_base_url(raw: &str, production: bool) -> ApiResult<String> {
+pub(crate) fn validate_base_url(raw: &str, production: bool) -> ApiResult<String> {
     let bad = || {
         ApiError::bad_request(
             "invalid_base_url",
@@ -132,7 +107,7 @@ fn validate_base_url(raw: &str, production: bool) -> ApiResult<String> {
     Ok(raw.to_owned())
 }
 
-fn validate_model(m: &str) -> ApiResult<String> {
+pub(crate) fn validate_model(m: &str) -> ApiResult<String> {
     let m = m.trim();
     let ok = !m.is_empty()
         && m.len() <= 100
@@ -148,7 +123,7 @@ fn validate_model(m: &str) -> ApiResult<String> {
     }
 }
 
-fn validate_key(k: &str) -> ApiResult<&str> {
+pub(crate) fn validate_key(k: &str) -> ApiResult<&str> {
     let k = k.trim();
     let ok = (8..=500).contains(&k.len()) && k.bytes().all(|b| b.is_ascii_graphic());
     if ok {
@@ -161,16 +136,15 @@ fn validate_key(k: &str) -> ApiResult<&str> {
     }
 }
 
-fn hint(key: &str) -> String {
+pub(crate) fn hint(key: &str) -> String {
     let chars: Vec<char> = key.chars().collect();
     chars[chars.len().saturating_sub(4)..].iter().collect()
 }
 
-/// Sửa cấu hình AI chung (admin, cần xác nhận lại mật khẩu). Ghi nhật ký admin (không ghi key).
-#[utoipa::path(put, path = "/api/admin/ai", tag = "admin", request_body = AiSettingsInput,
+/// Sửa cài đặt chung (admin, cần xác nhận lại mật khẩu). Ghi nhật ký admin.
+#[utoipa::path(put, path = "/api/admin/ai/settings", tag = "admin", request_body = AiSettingsInput,
     responses((status = 200, body = AiSettingsView), (status = 400, body = ErrorBody),
-              (status = 403, description = "`reauth_required`", body = ErrorBody), (status = 404, body = ErrorBody),
-              (status = 503, description = "`encryption_unavailable`", body = ErrorBody)))]
+              (status = 403, description = "`reauth_required`", body = ErrorBody), (status = 404, body = ErrorBody)))]
 pub async fn update_settings(
     State(ai): State<Ai>,
     user: CurrentUser,
@@ -178,8 +152,6 @@ pub async fn update_settings(
     Json(input): Json<AiSettingsInput>,
 ) -> ApiResult<Json<AiSettingsView>> {
     user.require_recent_auth()?;
-    let base_url = validate_base_url(&input.base_url, ai.production())?;
-    let model = validate_model(&input.model)?;
     let base_prompt = input.base_prompt.replace("\r\n", "\n");
     if base_prompt.chars().count() > MAX_BASE_PROMPT {
         return Err(ApiError::bad_request(
@@ -196,41 +168,12 @@ pub async fn update_settings(
             "Hạn mức phải là số dương (bỏ trống = không giới hạn).",
         ));
     }
-    let new_key = match input.api_key.as_ref().map(|k| k.expose().trim()) {
-        None | Some("") => None,
-        Some(k) => {
-            let k = validate_key(k)?;
-            let cipher = ai.cipher().ok_or_else(|| {
-                ApiError::new(
-                    axum::http::StatusCode::SERVICE_UNAVAILABLE,
-                    "encryption_unavailable",
-                    "Máy chủ chưa có khoá mã hoá (TOKEN_ENCRYPTION_KEYS) nên chưa lưu được key.",
-                )
-            })?;
-            Some((cipher.encrypt(KEY_PURPOSE, k), hint(k)))
-        }
-    };
 
     let mut tx = ai.db().begin().await?;
     let before = load_settings(&mut *tx).await?;
-    let (key_enc, key_hint, key_change) = match (&new_key, input.clear_key) {
-        (Some((enc, h)), _) => (Some(enc.clone()), Some(h.clone()), Some("set")),
-        (None, true) => (
-            None,
-            None,
-            before.api_key_enc.is_some().then_some("cleared"),
-        ),
-        (None, false) => (before.api_key_enc.clone(), before.key_hint.clone(), None),
-    };
     sqlx::query(
-        "UPDATE ai_settings SET provider = $1, base_url = $2, model = $3, api_key_enc = $4, key_hint = $5,
-             base_prompt = $6, enabled = $7, monthly_limit = $8, updated_by = $9, updated_at = now()",
+        "UPDATE ai_settings SET base_prompt = $1, enabled = $2, monthly_limit = $3, updated_by = $4, updated_at = now()",
     )
-    .bind(input.provider.as_str())
-    .bind(&base_url)
-    .bind(&model)
-    .bind(key_enc)
-    .bind(key_hint)
     .bind(&base_prompt)
     .bind(input.enabled)
     .bind(input.monthly_limit)
@@ -244,13 +187,6 @@ pub async fn update_settings(
             changes.insert(field.into(), json!({ "from": from, "to": to }));
         }
     };
-    diff(
-        "provider",
-        json!(before.provider),
-        json!(input.provider.as_str()),
-    );
-    diff("base_url", json!(before.base_url), json!(base_url));
-    diff("model", json!(before.model), json!(model));
     diff("enabled", json!(before.enabled), json!(input.enabled));
     diff(
         "monthly_limit",
@@ -260,13 +196,10 @@ pub async fn update_settings(
     if before.base_prompt != base_prompt {
         changes.insert("base_prompt_changed".into(), json!(true));
     }
-    if let Some(k) = key_change {
-        changes.insert("key".into(), json!(k));
-    }
     if !changes.is_empty() {
         audit::record(
             &mut *tx,
-            Event::new(Actor::Admin(user.user_id), "admin.ai.update")
+            Event::new(Actor::Admin(user.user_id), "admin.ai.settings.update")
                 .changes(Value::Object(changes))
                 .ip(client.ip_string()),
         )
@@ -276,32 +209,8 @@ pub async fn update_settings(
     Ok(Json(view(&ai).await?))
 }
 
-/// Thử kết nối bằng cấu hình đã lưu (kể cả khi công tắc tổng đang tắt). Không tính vào lượng dùng.
-#[utoipa::path(post, path = "/api/admin/ai/test", tag = "admin",
-    responses((status = 200, body = AiTestResult), (status = 404, body = ErrorBody), (status = 429, body = ErrorBody)))]
-pub async fn test_connection(
-    State(ai): State<Ai>,
-    user: CurrentUser,
-) -> ApiResult<Json<AiTestResult>> {
-    ratelimit::hit(
-        ai.db(),
-        &format!("ai_test:{}", user.user_id),
-        TEST_PER_ADMIN,
-    )
-    .await?;
-    let s = load_settings(ai.db()).await?;
-    let fail = |msg: &str| AiTestResult {
-        ok: false,
-        latency_ms: 0,
-        reply: None,
-        error: Some(msg.to_owned()),
-    };
-    let key = match ai.key(&s) {
-        Ok(k) => k,
-        Err(Unavailable::NoKey) => return Ok(Json(fail("Chưa nhập key."))),
-        Err(u) => return Ok(Json(fail(u.message()))),
-    };
-    let client = ai.client(&s, key);
+/// Gửi 1 câu ngắn để thử 1 client (không tính vào lượng dùng).
+pub(crate) async fn ping(client: &dyn crate::LlmClient) -> AiTestResult {
     let req = ChatRequest {
         messages: vec![
             Message::System {
@@ -317,7 +226,7 @@ pub async fn test_connection(
     let started = Instant::now();
     let result = client.chat(&req).await;
     let latency_ms = started.elapsed().as_millis() as u64;
-    Ok(Json(match result {
+    match result {
         Ok(r) => AiTestResult {
             ok: true,
             latency_ms,
@@ -336,7 +245,7 @@ pub async fn test_connection(
                 _ => e.to_string(),
             }),
         },
-    }))
+    }
 }
 
 // ---------- Lượng dùng của chuỗi ----------
@@ -407,7 +316,7 @@ struct MonthRow {
     totals: UsageTotals,
 }
 
-fn parse_month(m: &str) -> Option<NaiveDate> {
+pub(crate) fn parse_month(m: &str) -> Option<NaiveDate> {
     NaiveDate::parse_from_str(&format!("{m}-01"), "%Y-%m-%d").ok()
 }
 

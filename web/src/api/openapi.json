@@ -5080,6 +5080,75 @@
         }
       }
     },
+    "/api/chains/{chain_id}/inbox/history/{channel_id}": {
+      "post": {
+        "tags": [
+          "inbox"
+        ],
+        "summary": "Lấy lại tin cũ của 1 kênh (khi lần trước lỗi, hoặc muốn lấy thêm phần còn thiếu).",
+        "operationId": "inbox_history_retry",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "channel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChannelId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HistoryView"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`history_running`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/chains/{chain_id}/invitations": {
       "get": {
         "tags": [
@@ -6646,6 +6715,121 @@
           },
           "502": {
             "description": "`upload_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/posts/page-posts": {
+      "get": {
+        "tags": [
+          "posts"
+        ],
+        "summary": "Bài của 1 trang (mới nhất trước), gồm cả bài đăng thẳng trên mạng xã hội, kèm số liệu tương tác.",
+        "operationId": "posts_page_posts",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "channel_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChannelId"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Từ 1.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "description": "Lấy lại từ Zernio (bỏ qua bản giữ tạm nếu đã cũ hơn 15 giây).",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagePostsResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`analytics_unavailable` / `key_rejected`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`zernio_busy` / quá nhiều lần",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`zernio_unreachable`",
             "content": {
               "application/json": {
                 "schema": {
@@ -10446,9 +10630,17 @@
         "type": "object",
         "required": [
           "items",
-          "unread_total"
+          "unread_total",
+          "history"
         ],
         "properties": {
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistoryView"
+            },
+            "description": "Lấy tin cũ (có từ trước khi nối) của từng kênh đang nối."
+          },
           "items": {
             "type": "array",
             "items": {
@@ -10838,6 +11030,50 @@
           },
           "version": {
             "type": "string"
+          }
+        }
+      },
+      "HistoryView": {
+        "type": "object",
+        "description": "Lấy tin nhắn / bình luận có từ trước khi nối kênh.",
+        "required": [
+          "channel_id",
+          "channel_name",
+          "status",
+          "conversations",
+          "messages"
+        ],
+        "properties": {
+          "channel_id": {
+            "$ref": "#/components/schemas/ChannelId"
+          },
+          "channel_name": {
+            "type": "string"
+          },
+          "conversations": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "messages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string",
+            "description": "`pending` / `running` / `done` / `failed`."
           }
         }
       },
@@ -11531,6 +11767,126 @@
           "total": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "PagePost": {
+        "type": "object",
+        "required": [
+          "id",
+          "content",
+          "published_at",
+          "media_count",
+          "metrics"
+        ],
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "media_count": {
+            "type": "integer",
+            "description": "Số ảnh / video trong bài.",
+            "minimum": 0
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/PagePostMetrics"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Link bài trên mạng xã hội."
+          }
+        }
+      },
+      "PagePostMetrics": {
+        "type": "object",
+        "description": "Số liệu tương tác (trống = Zernio không có số này cho nền tảng / bài đó).",
+        "properties": {
+          "comments": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "impressions": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "likes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "reach": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "shares": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "views": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "PagePostsResult": {
+        "type": "object",
+        "required": [
+          "items",
+          "page",
+          "has_more",
+          "fetched_at",
+          "stale"
+        ],
+        "properties": {
+          "fetched_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Lúc lấy từ Zernio."
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PagePost"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "stale": {
+            "type": "boolean",
+            "description": "Zernio đang giới hạn số lần gọi → đây là bản lấy trước đó."
           }
         }
       },

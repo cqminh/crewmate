@@ -28,19 +28,19 @@ fn skip(why: impl Into<String>) -> sqlx::Result<Handled> {
     Ok(Handled::Skipped(why.into()))
 }
 
-fn date(v: &Value) -> Option<DateTime<Utc>> {
+pub(crate) fn date(v: &Value) -> Option<DateTime<Utc>> {
     v.as_str()
         .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
         .map(|d| d.with_timezone(&Utc))
 }
 
-fn clip(s: Option<String>, n: usize) -> Option<String> {
+pub(crate) fn clip(s: Option<String>, n: usize) -> Option<String> {
     s.map(|s| s.chars().take(n).collect::<String>())
         .filter(|s| !s.trim().is_empty())
 }
 
 /// Đính kèm: chỉ giữ loại + link https (link CDN Meta hết hạn sau ít lâu).
-fn attachments(v: &Value) -> Value {
+pub(crate) fn attachments(v: &Value) -> Value {
     let list: Vec<Value> = v
         .as_array()
         .map(|a| {
@@ -60,7 +60,7 @@ fn attachments(v: &Value) -> Value {
     Value::Array(list)
 }
 
-fn preview(text: Option<&str>, att: &Value) -> String {
+pub(crate) fn preview(text: Option<&str>, att: &Value) -> String {
     match text.filter(|t| !t.trim().is_empty()) {
         Some(t) => t.chars().take(200).collect(),
         None if att.as_array().is_some_and(|a| !a.is_empty()) => "[Tệp đính kèm]".into(),
@@ -92,7 +92,7 @@ async fn channel_for(
     Ok(id.map(|id| ChannelRow { id }))
 }
 
-async fn upsert_contact(
+pub(crate) async fn upsert_contact(
     conn: &mut PgConnection,
     chain_id: ChainId,
     channel_id: Uuid,
@@ -116,17 +116,17 @@ async fn upsert_contact(
     .await
 }
 
-struct NewConv<'a> {
-    channel_id: Uuid,
-    contact_id: ContactId,
-    kind: &'a str,
-    external_id: &'a str,
-    post_id: Option<&'a str>,
-    post_text: Option<String>,
-    post_url: Option<String>,
+pub(crate) struct NewConv<'a> {
+    pub(crate) channel_id: Uuid,
+    pub(crate) contact_id: ContactId,
+    pub(crate) kind: &'a str,
+    pub(crate) external_id: &'a str,
+    pub(crate) post_id: Option<&'a str>,
+    pub(crate) post_text: Option<String>,
+    pub(crate) post_url: Option<String>,
 }
 
-async fn upsert_conversation(
+pub(crate) async fn upsert_conversation(
     conn: &mut PgConnection,
     chain_id: ChainId,
     c: NewConv<'_>,

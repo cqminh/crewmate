@@ -134,11 +134,11 @@ pub struct PostPath {
     post_id: PostId,
 }
 
-fn bad(code: &'static str, msg: impl Into<String>) -> ApiError {
+pub(crate) fn bad(code: &'static str, msg: impl Into<String>) -> ApiError {
     ApiError::bad_request(code, msg)
 }
 
-fn https_url(raw: &str) -> bool {
+pub(crate) fn https_url(raw: &str) -> bool {
     raw.len() <= 2048
         && axum::http::Uri::try_from(raw).is_ok_and(|u| {
             u.scheme_str() == Some("https")
@@ -147,7 +147,7 @@ fn https_url(raw: &str) -> bool {
         })
 }
 
-async fn channels_of(posts: &Posts, chain_id: ChainId) -> ApiResult<Vec<PostChannel>> {
+pub(crate) async fn channels_of(posts: &Posts, chain_id: ChainId) -> ApiResult<Vec<PostChannel>> {
     let rows: Vec<(ChannelId, String, String)> = sqlx::query_as(
         "SELECT id, name, platform FROM channels
          WHERE chain_id = $1 AND status = 'connected' AND platform = ANY($2) ORDER BY connected_at",
@@ -250,7 +250,7 @@ struct TargetResult {
     error: Option<String>,
 }
 
-fn same_account(v: &Value, account: &str) -> bool {
+pub(crate) fn same_account(v: &Value, account: &str) -> bool {
     text(&v["accountId"]).as_deref() == Some(account)
         || id_of(&v["accountId"]).as_deref() == Some(account)
 }

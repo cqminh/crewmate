@@ -57,6 +57,8 @@ struct Fake {
     calls: Vec<(String, Value, Option<String>)>,
     /// Bài đã tạo bên Zernio.
     posts: Vec<Value>,
+    /// `/analytics` (bài trên trang): đặt mã lỗi để giả Zernio báo lỗi.
+    analytics_status: Option<StatusCode>,
 }
 
 type Shared = Arc<Mutex<Fake>>;
@@ -289,6 +291,88 @@ async fn post_one(State(s): State<Shared>, method: Method, Path(id): Path<String
     ok(json!({ "post": f.posts[i] }))
 }
 
+/// Lịch sử hộp thư (tin / bình luận có từ trước khi nối) của trang `acc1`.
+fn ago(hours: i64) -> String {
+    (chrono::Utc::now() - chrono::Duration::hours(hours)).to_rfc3339()
+}
+
+async fn history_api(
+    State(s): State<Shared>,
+    h: HeaderMap,
+    uri: axum::http::Uri,
+    Query(q): Query<HashMap<String, String>>,
+) -> R {
+    let mut f = s.lock().unwrap();
+    if !f.workspaces.contains_key(&bearer(&h)) {
+        return denied();
+    }
+    let path = uri.path().to_owned();
+    f.calls.push((format!("GET {path}"), json!(q), None));
+    if q.get("accountId").map(String::as_str) != Some("acc1") {
+        return ok(
+            json!({ "data": [], "messages": [], "comments": [], "pagination": { "hasMore": false } }),
+        );
+    }
+    match path.as_str() {
+        "/inbox/conversations" => ok(json!({ "data": [
+            { "id": "conv1", "accountId": "acc1", "platform": "facebook", "participantId": "u1",
+              "participantName": "Chị Mai", "updatedTime": ago(1), "unreadCount": 1 },
+            { "id": "conv9", "accountId": "acc1", "platform": "facebook", "participantId": "u9",
+              "participantName": "Anh Cũ", "updatedTime": ago(24 * 60), "unreadCount": 0 },
+            { "id": "conv-xua", "accountId": "acc1", "platform": "facebook", "participantId": "u8",
+              "updatedTime": ago(24 * 400) }
+        ], "pagination": { "hasMore": false, "nextCursor": null } })),
+        "/inbox/conversations/conv1/messages" => ok(json!({ "messages": [
+            { "id": "mid.2", "message": "Còn bó hồng không shop?", "direction": "incoming", "senderId": "u1",
+              "createdAt": ago(1) },
+            { "id": "mid.1", "message": "Dạ shop chào chị", "direction": "outgoing", "createdAt": ago(2) },
+            { "id": "mid.0", "message": "Shop ơi", "direction": "incoming", "senderId": "u1", "createdAt": ago(3) }
+        ] })),
+        "/inbox/conversations/conv9/messages" => ok(json!({ "messages": [
+            { "id": "mid.92", "message": "Cảm ơn chị đã mua hàng", "direction": "outgoing", "createdAt": ago(24 * 59) },
+            { "id": "mid.91", "message": "Mình lấy 1 bó", "direction": "incoming", "senderId": "u9",
+              "createdAt": ago(24 * 60) }
+        ] })),
+        "/inbox/comments" => ok(json!({ "data": [
+            { "id": "post7", "accountId": "acc1", "content": "Hoa hồng Đà Lạt", "permalink": "https://facebook.com/p/7",
+              "commentCount": 2 }
+        ], "pagination": { "hasMore": false } })),
+        "/inbox/comments/post7" => ok(json!({ "comments": [
+            { "id": "c71", "message": "Giá sao shop?", "createdTime": ago(5), "from": { "id": "u5", "name": "Lan" },
+              "replies": [ { "id": "c72", "message": "Dạ shop inbox chị ạ", "createdTime": ago(4),
+                             "from": { "id": "page1", "isOwner": true } } ] },
+            { "id": "c73", "message": "Bài ghim của trang", "createdTime": ago(6), "from": { "id": "page1", "isOwner": true } }
+        ] })),
+        _ => (StatusCode::NOT_FOUND, Json(json!({ "error": "not found" }))),
+    }
+}
+
+/// Bài trên trang: 1 bài đăng thẳng trên Facebook + 1 bài qua Zernio cho 2 trang.
+async fn analytics(
+    State(s): State<Shared>,
+    h: HeaderMap,
+    Query(q): Query<HashMap<String, String>>,
+) -> R {
+    let mut f = s.lock().unwrap();
+    if !f.workspaces.contains_key(&bearer(&h)) {
+        return denied();
+    }
+    f.calls.push(("/analytics".into(), json!(q), None));
+    if let Some(st) = f.analytics_status {
+        return (st, Json(json!({ "error": "nope" })));
+    }
+    let acc = q.get("accountId").cloned().unwrap_or_default();
+    ok(json!({ "posts": [
+        { "_id": "ext1", "platform": "facebook", "content": "Bài đăng tay trên Facebook",
+          "publishedAt": "2026-12-01T02:00:00Z", "platformPostUrl": "https://facebook.com/p/ext1",
+          "analytics": { "likes": 7, "comments": 2 } },
+        { "postId": "zp9", "content": "Bài qua Zernio", "platformAnalytics": [
+            { "platform": "facebook", "accountId": "khac", "status": "published" },
+            { "platform": "facebook", "accountId": acc, "status": "published",
+              "publishedAt": "2026-11-30T02:00:00Z", "analytics": { "views": 50 } } ] }
+    ], "pagination": { "page": 1, "pages": 1 } }))
+}
+
 /// Khởi động Zernio giả → (địa chỉ, trạng thái).
 async fn fake_zernio() -> (String, Shared) {
     let mut fake = Fake {
@@ -318,17 +402,23 @@ async fn fake_zernio() -> (String, Shared) {
         .route("/connect/{platform}", get(connect))
         .route("/accounts", get(accounts))
         .route("/accounts/{id}", get(account).delete(account))
+        .route("/inbox/conversations", get(history_api))
         .route(
             "/inbox/conversations/{id}/messages",
-            axum::routing::post(inbox_send),
+            axum::routing::post(inbox_send).get(history_api),
         )
-        .route("/inbox/comments/{post}", axum::routing::post(inbox_send))
+        .route("/inbox/comments", get(history_api))
+        .route(
+            "/inbox/comments/{post}",
+            axum::routing::post(inbox_send).get(history_api),
+        )
         .route(
             "/inbox/comments/{post}/{comment}/private-reply",
             axum::routing::post(inbox_send),
         )
         .route("/posts", axum::routing::post(posts_api))
         .route("/posts/{id}", get(post_one).delete(post_one))
+        .route("/analytics", get(analytics))
         .with_state(shared.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -1375,6 +1465,144 @@ async fn inbox_comments_reply_and_private_reply(pool: PgPool) {
     assert_eq!(r.body["items"].as_array().unwrap().len(), 1);
 }
 
+// ---------- Tin cũ (có từ trước khi nối) ----------
+
+#[sqlx::test(migrations = false)]
+async fn inbox_imports_history_once_without_agent(pool: PgPool) {
+    let mut t = setup(&pool).await;
+    let (key_id, secret, channel) = fb_page(&mut t).await;
+    // Tin mới đến qua webhook trước khi lấy lịch sử: không được trùng.
+    send_webhook(
+        &t.app,
+        &key_id,
+        &secret,
+        &customer_msg("ev1", "conv1", "mid.2", "Còn bó hồng không shop?"),
+    )
+    .await;
+    t.st.inbox.run_once().await.unwrap();
+    t.st.inbox.import_history_now().await.unwrap();
+
+    let r = t
+        .owner
+        .get(&url(&t.chain, "conversations?status=all"))
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let h = &r.body["history"][0];
+    assert_eq!(h["status"], "done", "{h:?}");
+    assert_eq!(h["channel_id"], channel.as_str());
+    let items = r.body["items"].as_array().unwrap();
+    assert_eq!(
+        items.len(),
+        3,
+        "conv1, conv9, bình luận c71 (cuộc quá 180 ngày bỏ qua): {items:?}"
+    );
+    let find = |name: &str| {
+        items
+            .iter()
+            .find(|c| c["contact_name"] == name)
+            .unwrap()
+            .clone()
+    };
+
+    // conv1: 3 tin, mid.2 không trùng, tin trang gõ trước đây không làm bot dừng, không hẹn agent trả lời.
+    let c1 = find("Chị Mai");
+    let d = t
+        .owner
+        .get(&url(
+            &t.chain,
+            &format!("conversations/{}", c1["id"].as_str().unwrap()),
+        ))
+        .await;
+    let msgs = d.body["messages"].as_array().unwrap();
+    assert_eq!(msgs.len(), 3, "{msgs:?}");
+    assert_eq!(
+        msgs.iter()
+            .filter(|m| m["text"] == "Còn bó hồng không shop?")
+            .count(),
+        1
+    );
+    assert_eq!(d.body["conversation"]["bot_paused"], false, "{:?}", d.body);
+    let due: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM conversations WHERE reply_due_at IS NOT NULL")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(due, 0, "tin cũ không hẹn agent trả lời");
+
+    // conv9 (2 tháng trước, tin cuối của trang) → đã xong, không chưa đọc; giờ tin cuối là giờ thật.
+    let c9 = find("Anh Cũ");
+    assert_eq!(c9["status"], "done");
+    assert_eq!(c9["unread"], 0);
+    let age = chrono::Utc::now()
+        - chrono::DateTime::parse_from_rfc3339(c9["last_message_at"].as_str().unwrap())
+            .unwrap()
+            .with_timezone(&chrono::Utc);
+    assert!(age.num_days() >= 58, "{c9:?}");
+
+    // Bình luận: 1 cuộc (bình luận của trang không thành cuộc), trả lời của trang nằm chung.
+    let cm = find("Lan");
+    assert_eq!(cm["kind"], "comment");
+    let d = t
+        .owner
+        .get(&url(
+            &t.chain,
+            &format!("conversations/{}", cm["id"].as_str().unwrap()),
+        ))
+        .await;
+    assert_eq!(
+        d.body["messages"].as_array().unwrap().len(),
+        2,
+        "{:?}",
+        d.body
+    );
+
+    // Lấy lại: không nhân đôi tin.
+    let before: i64 = sqlx::query_scalar("SELECT count(*) FROM conversation_messages")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let r = t
+        .owner
+        .post(
+            &url(&t.chain, &format!("inbox/history/{channel}")),
+            json!({}),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(r.body[0]["status"], "pending");
+    let r = t
+        .owner
+        .post(
+            &url(&t.chain, &format!("inbox/history/{channel}")),
+            json!({}),
+        )
+        .await;
+    assert_eq!(r.code(), "history_running");
+    t.st.inbox.import_history_now().await.unwrap();
+    let after: i64 = sqlx::query_scalar("SELECT count(*) FROM conversation_messages")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(before, after);
+
+    // Doanh nghiệp khác không đụng được kênh này.
+    let mut other = Browser::new(&t.app);
+    other.signup("khac4@kenh.test").await;
+    let chain_b = other.create_chain("Shop khác").await;
+    let r = other
+        .post(
+            &format!("/api/chains/{chain_b}/inbox/history/{channel}"),
+            json!({}),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
+    let r = other
+        .get(&format!("/api/chains/{chain_b}/conversations?status=all"))
+        .await;
+    assert_eq!(r.body["items"].as_array().unwrap().len(), 0);
+    assert_eq!(r.body["history"].as_array().unwrap().len(), 0);
+}
+
 // ---------- Đăng bài ----------
 
 #[sqlx::test(migrations = false)]
@@ -1482,6 +1710,60 @@ async fn posts_publish_schedule_cancel(pool: PgPool) {
     assert_eq!(r.code(), "invalid_channel");
     let r = other.get(&format!("/api/chains/{chain_b}/posts")).await;
     assert_eq!(r.body["items"].as_array().unwrap().len(), 0);
+}
+
+#[sqlx::test(migrations = false)]
+async fn page_posts_read_from_zernio_with_cache(pool: PgPool) {
+    let mut t = setup(&pool).await;
+    let (_, _, channel) = fb_page(&mut t).await;
+    let path = |extra: &str| {
+        url(
+            &t.chain,
+            &format!("posts/page-posts?channel_id={channel}{extra}"),
+        )
+    };
+
+    let r = t.owner.get(&path("")).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let items = r.body["items"].as_array().unwrap();
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0]["content"], "Bài đăng tay trên Facebook");
+    assert_eq!(items[0]["metrics"]["likes"], 7);
+    assert_eq!(items[0]["url"], "https://facebook.com/p/ext1");
+    assert_eq!(items[1]["metrics"]["views"], 50);
+    assert_eq!(r.body["has_more"], false);
+    let made = calls(&t, "/analytics");
+    assert_eq!(made.len(), 1);
+    assert_eq!(made[0].1["accountId"], "acc1");
+    assert_eq!(made[0].1["platform"], "facebook");
+
+    // Lần 2 (kể cả bấm làm mới ngay) lấy từ bộ nhớ, không gọi lại Zernio.
+    t.owner.get(&path("")).await;
+    t.owner.get(&path("&refresh=true")).await;
+    assert_eq!(calls(&t, "/analytics").len(), 1);
+
+    // Zernio lỗi ở trang chưa giữ tạm → câu lỗi rõ ràng.
+    t.zernio.lock().unwrap().analytics_status = Some(StatusCode::PAYMENT_REQUIRED);
+    let r = t.owner.get(&path("&page=2")).await;
+    assert_eq!(r.code(), "analytics_unavailable");
+    t.zernio.lock().unwrap().analytics_status = Some(StatusCode::INTERNAL_SERVER_ERROR);
+    let r = t.owner.get(&path("&page=2")).await;
+    assert_eq!(r.status, StatusCode::BAD_GATEWAY);
+    let r = t.owner.get(&path("&page=0")).await;
+    assert_eq!(r.code(), "invalid_query");
+
+    // Doanh nghiệp khác không đọc được bài của trang này.
+    let mut other = Browser::new(&t.app);
+    other.signup("khac3@kenh.test").await;
+    let chain_b = other.create_chain("Shop khác").await;
+    let r = other
+        .get(&format!(
+            "/api/chains/{chain_b}/posts/page-posts?channel_id={channel}"
+        ))
+        .await;
+    assert_eq!(r.code(), "invalid_channel");
+    let r = other.get(&path("")).await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
 }
 
 // ---------- Key AI riêng ----------

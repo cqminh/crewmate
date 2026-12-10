@@ -80,6 +80,21 @@ pub struct ConversationsPage {
     pub next_before: Option<DateTime<Utc>>,
     /// Tổng số tin chưa đọc (mọi cuộc đang mở).
     pub unread_total: i64,
+    /// Lấy tin cũ (có từ trước khi nối) của từng kênh đang nối.
+    pub history: Vec<HistoryView>,
+}
+
+/// Lấy tin nhắn / bình luận có từ trước khi nối kênh.
+#[derive(Serialize, ToSchema, sqlx::FromRow)]
+pub struct HistoryView {
+    pub channel_id: ChannelId,
+    pub channel_name: String,
+    /// `pending` / `running` / `done` / `failed`.
+    pub status: String,
+    pub conversations: i32,
+    pub messages: i32,
+    pub error: Option<String>,
+    pub finished_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -291,7 +306,64 @@ pub async fn list(
         items,
         next_before,
         unread_total,
+        history: history_of(&inbox, ctx.chain_id).await?,
     }))
+}
+
+async fn history_of(inbox: &Inbox, chain_id: ChainId) -> ApiResult<Vec<HistoryView>> {
+    Ok(sqlx::query_as(
+        "SELECT h.channel_id, c.name AS channel_name, h.status, h.conversations, h.messages, h.error, h.finished_at
+         FROM inbox_history_imports h
+         JOIN channels c ON c.chain_id = h.chain_id AND c.id = h.channel_id AND c.status = 'connected'
+         WHERE h.chain_id = $1 ORDER BY c.connected_at, c.id",
+    )
+    .bind(chain_id)
+    .fetch_all(inbox.db())
+    .await?)
+}
+
+/// Lấy lại tin cũ của 1 kênh (khi lần trước lỗi, hoặc muốn lấy thêm phần còn thiếu).
+#[utoipa::path(post, path = "/api/chains/{chain_id}/inbox/history/{channel_id}", operation_id = "inbox_history_retry",
+    tag = "inbox", params(("chain_id" = ChainId, Path), ("channel_id" = ChannelId, Path)),
+    responses((status = 200, body = [HistoryView]), (status = 403, body = ErrorBody), (status = 404, body = ErrorBody),
+              (status = 409, description = "`history_running`", body = ErrorBody)))]
+pub async fn retry_history(
+    State(inbox): State<Inbox>,
+    ctx: ChainCtx,
+    p: Result<Path<ChannelPath>, PathRejection>,
+) -> ApiResult<Json<Vec<HistoryView>>> {
+    let ChannelPath { channel_id, .. } = path(p)?;
+    ctx.require(MENU, Level::Edit, None)?;
+    let status: Option<String> = sqlx::query_scalar(
+        "SELECT h.status FROM inbox_history_imports h
+         JOIN channels c ON c.chain_id = h.chain_id AND c.id = h.channel_id AND c.status = 'connected'
+         WHERE h.chain_id = $1 AND h.channel_id = $2",
+    )
+    .bind(ctx.chain_id)
+    .bind(channel_id)
+    .fetch_optional(inbox.db())
+    .await?;
+    match status.as_deref() {
+        None => return Err(ApiError::not_found()),
+        Some("running" | "pending") => {
+            return Err(ApiError::conflict(
+                "history_running",
+                "Đang lấy tin cũ của trang này.",
+            ));
+        }
+        Some(_) => {}
+    }
+    sqlx::query(
+        "UPDATE inbox_history_imports SET status = 'pending', error = NULL, conversations = 0, messages = 0,
+             started_at = NULL, finished_at = NULL, created_at = now()
+         WHERE chain_id = $1 AND channel_id = $2 AND status IN ('done', 'failed')",
+    )
+    .bind(ctx.chain_id)
+    .bind(channel_id)
+    .execute(inbox.db())
+    .await?;
+    inbox.announce(ctx.chain_id, None).await;
+    Ok(Json(history_of(&inbox, ctx.chain_id).await?))
 }
 
 #[derive(sqlx::FromRow)]

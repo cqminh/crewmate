@@ -229,7 +229,9 @@ function ThreadView({ chainId, threadId, onBack }: { chainId: string; threadId: 
   }, [unread, threadId]);
 
   const count = detail.data?.messages.length;
-  useEffect(() => bottom.current?.scrollIntoView({ block: "end" }), [count]);
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ block: "end" });
+  }, [count]);
 
   const send = useMutation({
     mutationFn: async (text: string) =>

@@ -1,7 +1,19 @@
-import { useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { CalendarClock, ExternalLink, ImagePlus, Megaphone, Send, Sparkles, X } from "lucide-react";
+import {
+  CalendarClock,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  ExternalLink,
+  ImagePlus,
+  Megaphone,
+  RefreshCw,
+  Send,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { ApiError, api, errorMessage, unwrap } from "@/api/client";
 import { Field, FormError } from "@/components/auth-layout";
@@ -9,19 +21,30 @@ import { BrandIcon } from "@/components/brand-icon";
 import { ButtonLink } from "@/components/button-link";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PageHeader } from "@/components/page-header";
+import { SimpleSelect } from "@/components/simple-select";
 import { EmptyState, LoadingRows } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { formatDateTime } from "@/lib/audit";
+import { formatDateTime, formatNumber } from "@/lib/audit";
 import { chainQuery } from "@/lib/org";
-import { type MediaItem, POST_STATUS, type PostView, type PostsPage, postsQuery } from "@/lib/posts";
+import {
+  type MediaItem,
+  POST_STATUS,
+  type PagePost,
+  type PostView,
+  type PostsPage,
+  pagePostsQuery,
+  postsQuery,
+} from "@/lib/posts";
+import { newUuid } from "@/lib/uuid";
 
 export const Route = createFileRoute("/_app/c/$chainId/posts")({
   component: PostsRoute,
@@ -35,21 +58,42 @@ function PostsRoute() {
   const { data: chain } = useSuspenseQuery(chainQuery(chainId));
   const menu = chain.menus.find((m) => m.key === "posts");
   const page = useQuery({ ...postsQuery(chainId), enabled: Boolean(menu) });
+  const [tab, setTab] = useState<"compose" | "page">("compose");
+  // "Dùng lại nội dung" ở tab Bài trên trang → chép vào ô soạn (n đổi mỗi lần bấm để chép lại được cùng bài).
+  const [reuse, setReuse] = useState<{ text: string; n: number } | null>(null);
   if (!menu) return <p className="text-sm text-muted-foreground">Bạn không có quyền xem Đăng bài.</p>;
   return (
     <div className="space-y-6">
       <PageHeader title="Đăng bài" description="Soạn 1 lần, đăng lên nhiều trang; đăng ngay hoặc hẹn giờ." />
+      <Tabs value={tab} onValueChange={(v) => setTab(v as "compose" | "page")}>
+        <TabsList variant="line">
+          <TabsTrigger value="compose">Đăng bài</TabsTrigger>
+          <TabsTrigger value="page">Bài trên trang</TabsTrigger>
+        </TabsList>
+      </Tabs>
       <FormError message={page.isError ? errorMessage(page.error) : null} />
       {page.isPending && <LoadingRows rows={3} />}
       {page.data && (
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        // Giữ ô soạn khi đổi tab (không mất bài đang viết).
+        <div className={tab === "compose" ? "grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" : "hidden"}>
           {page.data.can_edit ? (
-            <Composer chainId={chainId} page={page.data} />
+            <Composer chainId={chainId} page={page.data} reuse={reuse} />
           ) : (
             <p className="text-sm text-muted-foreground">Bạn chỉ có quyền xem bài đã đăng.</p>
           )}
           <PostList chainId={chainId} page={page.data} />
         </div>
+      )}
+      {page.data && tab === "page" && (
+        <PagePosts
+          chainId={chainId}
+          page={page.data}
+          onReuse={(text) => {
+            setReuse((r) => ({ text, n: (r?.n ?? 0) + 1 }));
+            setTab("compose");
+            toast.success("Đã chép nội dung vào ô soạn");
+          }}
+        />
       )}
     </div>
   );
@@ -58,7 +102,15 @@ function PostsRoute() {
 /** Ảnh / video đã tải lên (kèm ảnh xem trước tại máy, vì trang không hiện ảnh từ trang ngoài). */
 type Attached = MediaItem & { name: string; preview?: string };
 
-function Composer({ chainId, page }: { chainId: string; page: PostsPage }) {
+function Composer({
+  chainId,
+  page,
+  reuse,
+}: {
+  chainId: string;
+  page: PostsPage;
+  reuse: { text: string; n: number } | null;
+}) {
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<string[]>(() => page.channels.map((c) => c.id));
   const [content, setContent] = useState("");
@@ -66,8 +118,11 @@ function Composer({ chainId, page }: { chainId: string; page: PostsPage }) {
   const [media, setMedia] = useState<Attached[]>([]);
   const [scheduled, setScheduled] = useState(false);
   const [at, setAt] = useState("");
-  const [clientId, setClientId] = useState(() => crypto.randomUUID());
+  const [clientId, setClientId] = useState(newUuid);
   const fileInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (reuse) setContent(reuse.text.slice(0, MAX_CONTENT));
+  }, [reuse]);
 
   const upload = useMutation({
     mutationFn: async (file: File) => {
@@ -122,7 +177,7 @@ function Composer({ chainId, page }: { chainId: string; page: PostsPage }) {
       setMedia([]);
       setScheduled(false);
       setAt("");
-      setClientId(crypto.randomUUID());
+      setClientId(newUuid());
     },
     onError: (err) => toast.error(errorMessage(err)),
   });
@@ -354,6 +409,148 @@ function PostList({ chainId, page }: { chainId: string; page: PostsPage }) {
         onConfirm={() => cancelling && cancel.mutate(cancelling.id)}
         onCancel={() => setCancelling(null)}
       />
+    </div>
+  );
+}
+
+const METRICS: { key: keyof PagePost["metrics"]; label: string }[] = [
+  { key: "likes", label: "thích" },
+  { key: "comments", label: "bình luận" },
+  { key: "shares", label: "chia sẻ" },
+  { key: "views", label: "lượt xem" },
+  { key: "reach", label: "tiếp cận" },
+];
+
+/** Bài của 1 trang lấy từ Zernio (gồm cả bài đăng thẳng trên mạng xã hội), chỉ xem. */
+function PagePosts({ chainId, page, onReuse }: { chainId: string; page: PostsPage; onReuse: (text: string) => void }) {
+  const queryClient = useQueryClient();
+  const [channelId, setChannelId] = useState(page.channels[0]?.id ?? "");
+  const [pageNo, setPageNo] = useState(1);
+  const [refreshing, setRefreshing] = useState(false);
+  const list = useQuery({
+    ...pagePostsQuery(chainId, channelId, pageNo),
+    enabled: Boolean(channelId),
+    placeholderData: keepPreviousData,
+  });
+
+  if (page.channels.length === 0) {
+    return (
+      <EmptyState
+        icon={Megaphone}
+        title="Chưa có trang nào"
+        description="Kết nối Facebook Page, Instagram hoặc Threads trong Kênh kết nối để xem bài trên trang."
+        action={
+          <ButtonLink variant="outline" to="/c/$chainId/channels" params={{ chainId }}>
+            Mở Kênh kết nối
+          </ButtonLink>
+        }
+      />
+    );
+  }
+
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      await queryClient.fetchQuery({ ...pagePostsQuery(chainId, channelId, pageNo, true), staleTime: 0 });
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setRefreshing(false);
+    }
+  };
+  const data = list.data;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <SimpleSelect
+          aria-label="Trang"
+          className="w-72 max-w-full"
+          value={channelId}
+          onChange={(v) => {
+            setChannelId(v);
+            setPageNo(1);
+          }}
+          options={page.channels.map((c) => ({ value: c.id, label: c.name }))}
+        />
+        <Button variant="outline" size="sm" disabled={refreshing || list.isFetching} onClick={refresh}>
+          {refreshing ? <Spinner /> : <RefreshCw />} Làm mới
+        </Button>
+        {data && (
+          <span className="text-xs text-muted-foreground">
+            {data.stale ? "Zernio đang bận, đây là bản lấy lúc " : "Cập nhật lúc "}
+            {formatDateTime(data.fetched_at)}
+          </span>
+        )}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Gồm cả bài đăng thẳng trên mạng xã hội. Số liệu do Zernio cung cấp, có thể chậm vài giờ.
+      </p>
+      <FormError message={list.isError ? errorMessage(list.error) : null} />
+      {list.isPending && <LoadingRows rows={4} />}
+      {data && data.items.length === 0 && (
+        <p className="text-sm text-muted-foreground">{pageNo === 1 ? "Trang chưa có bài nào." : "Hết bài."}</p>
+      )}
+      <div className="grid gap-3 lg:grid-cols-2">
+        {data?.items.map((p) => (
+          <Card key={p.id} className="gap-3 py-4">
+            <CardContent className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <span>{formatDateTime(p.published_at)}</span>
+                {p.media_count > 0 && <span>· {p.media_count} ảnh / video</span>}
+              </div>
+              <p className="line-clamp-5 text-sm whitespace-pre-wrap">
+                {p.content || <span className="text-muted-foreground">(Bài không có chữ)</span>}
+              </p>
+              <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                {METRICS.filter((m) => p.metrics[m.key] != null).map((m) => (
+                  <span key={m.key}>
+                    <span className="font-medium text-foreground">{formatNumber(p.metrics[m.key]!)}</span> {m.label}
+                  </span>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {p.url && (
+                  <a
+                    className={buttonVariants({ variant: "ghost", size: "sm" })}
+                    href={p.url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Xem bài <ExternalLink />
+                  </a>
+                )}
+                {page.can_edit && p.content && (
+                  <Button variant="ghost" size="sm" onClick={() => onReuse(p.content)}>
+                    <Copy /> Dùng lại nội dung
+                  </Button>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+      {data && (pageNo > 1 || data.has_more) && (
+        <div className="flex items-center justify-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={pageNo === 1 || list.isFetching}
+            onClick={() => setPageNo((n) => n - 1)}
+          >
+            <ChevronLeft /> Mới hơn
+          </Button>
+          <span className="text-sm text-muted-foreground">Trang {pageNo}</span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!data.has_more || list.isFetching}
+            onClick={() => setPageNo((n) => n + 1)}
+          >
+            Cũ hơn <ChevronRight />
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

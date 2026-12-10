@@ -1175,6 +1175,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chains/{chain_id}/inbox/history/{channel_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lấy lại tin cũ của 1 kênh (khi lần trước lỗi, hoặc muốn lấy thêm phần còn thiếu). */
+        post: operations["inbox_history_retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chains/{chain_id}/invitations": {
         parameters: {
             query?: never;
@@ -1401,6 +1418,23 @@ export interface paths {
         put?: never;
         /** Tải 1 ảnh / video lên kho của Zernio (thân request = nội dung tệp, `Content-Type` = loại tệp). */
         post: operations["posts_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/posts/page-posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bài của 1 trang (mới nhất trước), gồm cả bài đăng thẳng trên mạng xã hội, kèm số liệu tương tác. */
+        get: operations["posts_page_posts"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2507,6 +2541,8 @@ export interface components {
             unread: number;
         };
         ConversationsPage: {
+            /** @description Lấy tin cũ (có từ trước khi nối) của từng kênh đang nối. */
+            history: components["schemas"]["HistoryView"][];
             items: components["schemas"]["ConversationView"][];
             /**
              * Format: date-time
@@ -2654,6 +2690,20 @@ export interface components {
             /** @description `ok` khi server và Postgres đều chạy. */
             status: string;
             version: string;
+        };
+        /** @description Lấy tin nhắn / bình luận có từ trước khi nối kênh. */
+        HistoryView: {
+            channel_id: components["schemas"]["ChannelId"];
+            channel_name: string;
+            /** Format: int32 */
+            conversations: number;
+            error?: string | null;
+            /** Format: date-time */
+            finished_at?: string | null;
+            /** Format: int32 */
+            messages: number;
+            /** @description `pending` / `running` / `done` / `failed`. */
+            status: string;
         };
         InboxAgentsPage: {
             /** @description Agent trả lời tin nhắn được (mẫu có nguồn "tin nhắn khách"). */
@@ -2874,6 +2924,45 @@ export interface components {
             page_size: number;
             /** Format: int64 */
             total: number;
+        };
+        PagePost: {
+            content: string;
+            id: string;
+            /** @description Số ảnh / video trong bài. */
+            media_count: number;
+            metrics: components["schemas"]["PagePostMetrics"];
+            /** Format: date-time */
+            published_at: string;
+            /** @description Link bài trên mạng xã hội. */
+            url?: string | null;
+        };
+        /** @description Số liệu tương tác (trống = Zernio không có số này cho nền tảng / bài đó). */
+        PagePostMetrics: {
+            /** Format: int64 */
+            comments?: number | null;
+            /** Format: int64 */
+            impressions?: number | null;
+            /** Format: int64 */
+            likes?: number | null;
+            /** Format: int64 */
+            reach?: number | null;
+            /** Format: int64 */
+            shares?: number | null;
+            /** Format: int64 */
+            views?: number | null;
+        };
+        PagePostsResult: {
+            /**
+             * Format: date-time
+             * @description Lúc lấy từ Zernio.
+             */
+            fetched_at: string;
+            has_more: boolean;
+            items: components["schemas"]["PagePost"][];
+            /** Format: int32 */
+            page: number;
+            /** @description Zernio đang giới hạn số lần gọi → đây là bản lấy trước đó. */
+            stale: boolean;
         };
         /** @description Thành viên xuất hiện trong luồng (người hoặc agent). */
         Participant: {
@@ -7052,6 +7141,53 @@ export interface operations {
             };
         };
     };
+    inbox_history_retry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                channel_id: components["schemas"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryView"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `history_running` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_invitations: {
         parameters: {
             query?: never;
@@ -8223,6 +8359,84 @@ export interface operations {
                 };
             };
             /** @description `upload_failed` */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    posts_page_posts: {
+        parameters: {
+            query: {
+                channel_id: components["schemas"]["ChannelId"];
+                /** @description Từ 1. */
+                page?: number;
+                /** @description Lấy lại từ Zernio (bỏ qua bản giữ tạm nếu đã cũ hơn 15 giây). */
+                refresh?: boolean;
+            };
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagePostsResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `analytics_unavailable` / `key_rejected` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `zernio_busy` / quá nhiều lần */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `zernio_unreachable` */
             502: {
                 headers: {
                     [name: string]: unknown;

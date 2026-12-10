@@ -9,13 +9,21 @@
 //! - **Người trả lời tay** (trong app) hoặc trang gõ trong Facebook → agent dừng ở cuộc đó tới khi bật lại.
 //! - **Khung nhắn của Messenger / Instagram**: ≤ 24 giờ từ tin cuối của khách → gửi bình thường;
 //!   24 giờ – 7 ngày → chỉ người gửi (thẻ HUMAN_AGENT, kể cả duyệt nháp); quá 7 ngày → không gửi được.
+//! - **Tin cũ**: kênh mới nối / nối lại → việc nền lấy tin nhắn + bình luận có từ trước (xem `history`).
 //! - Quyền: menu "Hộp thư khách" (xem / sửa). Không theo chi nhánh (kênh gắn với doanh nghiệp).
 
 mod handlers;
+mod history;
 mod ingest;
 mod reply;
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
 
 use axum::{
     extract::FromRef,
@@ -37,8 +45,8 @@ use uuid::Uuid;
 
 pub use handlers::{
     ApproveInput, ChannelAgentInput, ChannelAgentView, ConversationDetail, ConversationMessage,
-    ConversationPatch, ConversationStatus, ConversationView, ConversationsPage, InboxAgentsPage,
-    ReplyWindow, SendInput,
+    ConversationPatch, ConversationStatus, ConversationView, ConversationsPage, HistoryView,
+    InboxAgentsPage, ReplyWindow, SendInput,
 };
 
 pub static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
@@ -102,6 +110,8 @@ struct Inner {
     agents: Agents,
     ai: Ai,
     bus: Bus,
+    /// Đang lấy tin cũ của 1 kênh (mỗi tiến trình 1 kênh 1 lúc).
+    history_busy: AtomicBool,
 }
 
 #[derive(sqlx::FromRow)]
@@ -125,6 +135,7 @@ impl Inbox {
             agents,
             ai,
             bus,
+            history_busy: AtomicBool::new(false),
         }))
     }
 
@@ -173,8 +184,13 @@ impl Inbox {
         tokio::spawn(async move {
             let mut tick = tokio::time::interval(Duration::from_secs(1));
             tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            let mut n: u64 = 0;
             loop {
                 tick.tick().await;
+                n += 1;
+                if n.is_multiple_of(5) {
+                    this.start_history();
+                }
                 if let Err(e) = this.process_events().await {
                     tracing::warn!(error = ?e, "xử lý sự kiện hộp thư lỗi");
                 }
@@ -201,6 +217,30 @@ impl Inbox {
         while self.process_events().await? > 0 {}
         for (chain_id, conv) in self.claim_due(true).await? {
             reply::run_agent(self, chain_id, conv).await?;
+        }
+        Ok(())
+    }
+
+    /// Nhận 1 việc lấy tin cũ (nếu đang rảnh) và chạy ở nền.
+    fn start_history(&self) {
+        if self.0.history_busy.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let this = self.clone();
+        tokio::spawn(async move {
+            match this.claim_history().await {
+                Ok(Some((chain_id, channel_id))) => this.run_history(chain_id, channel_id).await,
+                Ok(None) => {}
+                Err(e) => tracing::warn!(error = ?e, "nhận việc lấy tin cũ lỗi"),
+            }
+            this.0.history_busy.store(false, Ordering::Release);
+        });
+    }
+
+    /// Lấy tin cũ của mọi kênh đang chờ ngay bây giờ, chờ xong (test).
+    pub async fn import_history_now(&self) -> ApiResult<()> {
+        while let Some((chain_id, channel_id)) = self.claim_history().await? {
+            self.run_history(chain_id, channel_id).await;
         }
         Ok(())
     }
@@ -339,6 +379,11 @@ where
             Access::Chain,
             put(handlers::set_channel_agent),
         )
+        .route(
+            "/chains/{chain_id}/inbox/history/{channel_id}",
+            Access::Chain,
+            post(handlers::retry_history),
+        )
 }
 
 #[derive(OpenApi)]
@@ -354,6 +399,7 @@ where
         handlers::discard,
         handlers::agents_page,
         handlers::set_channel_agent,
+        handlers::retry_history,
     ),
     tags((name = "inbox", description = "Hộp thư khách: tin nhắn, bình luận, agent trả lời"))
 )]

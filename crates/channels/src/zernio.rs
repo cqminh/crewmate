@@ -387,6 +387,76 @@ impl ZernioApi<'_> {
         Ok(text(&r["data"]["messageId"]).or_else(|| text(&r["messageId"])))
     }
 
+    // ---------- lịch sử (đọc tin / bình luận có từ trước khi nối) ----------
+
+    /// Danh sách cuộc trò chuyện của 1 tài khoản (`data[]`, `pagination.nextCursor`), mới cập nhật trước.
+    pub async fn inbox_conversations(
+        &self,
+        account_id: &str,
+        cursor: Option<&str>,
+    ) -> Result<Value> {
+        let mut q = vec![
+            ("accountId", account_id),
+            ("limit", "100"),
+            ("sortOrder", "desc"),
+        ];
+        if let Some(c) = cursor {
+            q.push(("cursor", c));
+        }
+        self.call(Method::GET, "/inbox/conversations", &q, None)
+            .await
+    }
+
+    /// 100 tin gần nhất của 1 cuộc trò chuyện (`messages[]`; `id` = id tin trên nền tảng).
+    pub async fn conversation_messages(
+        &self,
+        conversation_id: &str,
+        account_id: &str,
+    ) -> Result<Value> {
+        self.call(
+            Method::GET,
+            &format!("/inbox/conversations/{}/messages", enc(conversation_id)),
+            &[
+                ("accountId", account_id),
+                ("limit", "100"),
+                ("sortOrder", "desc"),
+            ],
+            None,
+        )
+        .await
+    }
+
+    /// Bài có bình luận của 1 tài khoản, đăng sau `since` (`data[]`, `pagination.nextCursor`).
+    pub async fn commented_posts(
+        &self,
+        account_id: &str,
+        since: &str,
+        cursor: Option<&str>,
+    ) -> Result<Value> {
+        let mut q = vec![
+            ("accountId", account_id),
+            ("since", since),
+            ("minComments", "1"),
+            ("view", "summary"),
+            ("limit", "50"),
+        ];
+        if let Some(c) = cursor {
+            q.push(("cursor", c));
+        }
+        self.call(Method::GET, "/inbox/comments", &q, None).await
+    }
+
+    /// Bình luận của 1 bài (`comments[]` kèm `replies[]`).
+    pub async fn post_comments(&self, post_id: &str, account_id: &str) -> Result<Value> {
+        self.call(
+            Method::GET,
+            &format!("/inbox/comments/{}", enc(post_id)),
+            &[("accountId", account_id), ("limit", "100")],
+            None,
+        )
+        .await
+    }
+
     /// Trả lời công khai dưới 1 bình luận.
     pub async fn reply_comment(
         &self,
@@ -507,6 +577,32 @@ impl ZernioApi<'_> {
             Err(e) if e.is_not_found() => Ok(None),
             Err(e) => Err(e),
         }
+    }
+
+    /// Bài trên 1 trang, mới nhất trước — gồm cả bài đăng thẳng trên mạng xã hội (không qua Zernio), kèm số liệu
+    /// tương tác. Trả nguyên phản hồi (`posts[]`, `pagination`).
+    pub async fn page_posts(
+        &self,
+        account_id: &str,
+        platform: &str,
+        page: u32,
+        limit: u32,
+    ) -> Result<Value> {
+        let (page, limit) = (page.to_string(), limit.to_string());
+        self.call(
+            Method::GET,
+            "/analytics",
+            &[
+                ("accountId", account_id),
+                ("platform", platform),
+                ("page", &page),
+                ("limit", &limit),
+                ("sortBy", "date"),
+                ("order", "desc"),
+            ],
+            None,
+        )
+        .await
     }
 
     /// Huỷ / xoá bài trên Zernio. Đã xoá (404) → coi như xong.

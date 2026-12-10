@@ -45,6 +45,13 @@ async fn main() -> anyhow::Result<()> {
 
     let mailer = Arc::new(Mailer::from_config(&config));
     tracing::info!("gửi email: {}", mailer.kind());
+    if config.cipher.is_some() {
+        tracing::info!("khoá mã hoá (TOKEN_ENCRYPTION_KEYS): đã nạp");
+    } else {
+        tracing::warn!(
+            "khoá mã hoá (TOKEN_ENCRYPTION_KEYS): CHƯA có → không lưu / đọc được key Zernio, key AI"
+        );
+    }
     if let Some(code) = &config.dev_email_code {
         tracing::warn!("DEV_EMAIL_CODE đang bật: mọi mã email là {code}, không gửi email thật");
     }

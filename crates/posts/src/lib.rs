@@ -6,11 +6,14 @@
 //!   `post_targets`; bài hẹn giờ / đang đăng được hỏi lại Zernio khi mở danh sách.
 //! - "AI viết giúp": soạn nội dung từ vài ý của người dùng, qua `Ai::acquire` (đếm vào lượng dùng của doanh nghiệp,
 //!   key AI riêng nếu có). AI không được tự bịa giá / khuyến mãi.
+//! - "Bài trên trang": đọc bài của 1 trang từ Zernio (`/analytics`, gồm cả bài đăng thẳng trên mạng xã hội) kèm
+//!   số liệu tương tác. Chỉ đọc, không lưu DB; giữ tạm trong bộ nhớ vài phút vì Zernio giới hạn số lần gọi.
 //! - Quyền: menu "Đăng bài" (xem / sửa).
 
 mod handlers;
+mod page_posts;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use axum::{
     extract::{DefaultBodyLimit, FromRef},
@@ -28,6 +31,7 @@ pub use handlers::{
     AiWriteInput, AiWriteResult, CreatePostInput, MediaItem, PostChannel, PostTargetView, PostView,
     PostsPage,
 };
+pub use page_posts::{PagePost, PagePostMetrics, PagePostsResult};
 
 pub static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 
@@ -76,11 +80,17 @@ struct Inner {
     db: PgPool,
     channels: Channels,
     ai: Ai,
+    page_cache: Mutex<page_posts::Cache>,
 }
 
 impl Posts {
     pub fn new(db: PgPool, channels: Channels, ai: Ai) -> Self {
-        Self(Arc::new(Inner { db, channels, ai }))
+        Self(Arc::new(Inner {
+            db,
+            channels,
+            ai,
+            page_cache: Mutex::default(),
+        }))
     }
 
     pub(crate) fn db(&self) -> &PgPool {
@@ -93,6 +103,10 @@ impl Posts {
 
     pub(crate) fn ai(&self) -> &Ai {
         &self.0.ai
+    }
+
+    pub(crate) fn page_cache(&self) -> std::sync::MutexGuard<'_, page_posts::Cache> {
+        self.0.page_cache.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
 
@@ -118,6 +132,11 @@ where
             post(handlers::ai_write),
         )
         .route(
+            "/chains/{chain_id}/posts/page-posts",
+            Access::Chain,
+            get(page_posts::list),
+        )
+        .route(
             "/chains/{chain_id}/posts/{post_id}",
             Access::Chain,
             delete(handlers::cancel),
@@ -132,6 +151,7 @@ where
         handlers::upload,
         handlers::ai_write,
         handlers::cancel,
+        page_posts::list,
     ),
     tags((name = "posts", description = "Đăng bài lên mạng xã hội"))
 )]

@@ -12,6 +12,7 @@ import {
   Paperclip,
   Pause,
   Play,
+  RefreshCw,
   RotateCcw,
   Send,
 } from "lucide-react";
@@ -37,6 +38,7 @@ import {
   type ConversationDetail,
   type ConversationFilter,
   type ConversationView,
+  type InboxHistoryView,
   type MessageView,
   conversationQuery,
   conversationsKey,
@@ -45,6 +47,7 @@ import {
 } from "@/lib/inbox";
 import { chainQuery } from "@/lib/org";
 import { cn } from "@/lib/utils";
+import { newUuid } from "@/lib/uuid";
 
 type Search = { c?: string; f?: ConversationFilter; ch?: string };
 
@@ -88,6 +91,7 @@ function ConversationsPage() {
             filter={filter}
             channelId={ch}
             selected={selected}
+            canEdit={menu.level === "edit"}
             onFilter={(f) => navigate({ search: (s) => ({ ...s, f: f === "open" ? undefined : f }) })}
             onChannel={(id) => navigate({ search: (s) => ({ ...s, ch: id || undefined }) })}
             onOpen={open}
@@ -110,6 +114,65 @@ function ConversationsPage() {
   );
 }
 
+// ---------- Tin cũ (có từ trước khi nối) ----------
+
+type HistoryView = InboxHistoryView;
+
+/** Đang lấy / lỗi lấy tin cũ của từng trang. Xong thì chỉ hiện 1 dòng nhỏ kèm "Lấy lại". */
+function HistoryNotices(props: { chainId: string; history: HistoryView[]; canEdit: boolean }) {
+  const queryClient = useQueryClient();
+  const retry = useMutation({
+    mutationFn: async (channelId: string) =>
+      unwrap(
+        await api.POST("/api/chains/{chain_id}/inbox/history/{channel_id}", {
+          params: { path: { chain_id: props.chainId, channel_id: channelId } },
+        }),
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: conversationsKey(props.chainId) });
+      toast.success("Đang lấy lại tin cũ");
+    },
+    onError: (err) => toast.error(errorMessage(err)),
+  });
+  if (props.history.length === 0) return null;
+  const count = (h: HistoryView) => `${h.conversations} cuộc, ${h.messages} tin`;
+  return (
+    <div className="space-y-1 border-b px-3 py-2 text-xs">
+      {props.history.map((h) => (
+        <div key={h.channel_id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          {(h.status === "pending" || h.status === "running") && (
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <Spinner className="size-3" /> Đang lấy tin cũ của {h.channel_name}
+              {h.status === "running" && ` (${count(h)})`}…
+            </span>
+          )}
+          {h.status === "failed" && (
+            <span className="text-destructive">
+              {h.channel_name}: {h.error}
+            </span>
+          )}
+          {h.status === "done" && (
+            <span className="text-muted-foreground">
+              Đã lấy tin cũ của {h.channel_name} ({count(h)})
+            </span>
+          )}
+          {props.canEdit && (h.status === "failed" || h.status === "done") && (
+            <Button
+              variant="link"
+              size="sm"
+              className="h-auto p-0 text-xs"
+              disabled={retry.isPending}
+              onClick={() => retry.mutate(h.channel_id)}
+            >
+              <RefreshCw className="size-3" /> Lấy lại
+            </Button>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ---------- Danh sách ----------
 
 const FILTER_LABEL: Record<ConversationFilter, string> = {
@@ -124,6 +187,7 @@ function ConversationList(props: {
   filter: ConversationFilter;
   channelId?: string;
   selected?: string;
+  canEdit: boolean;
   onFilter: (f: ConversationFilter) => void;
   onChannel: (id: string) => void;
   onOpen: (id: string) => void;
@@ -133,6 +197,7 @@ function ConversationList(props: {
   const channels = agents.data?.channels ?? [];
   return (
     <Card className="gap-0 py-0">
+      {list.data && <HistoryNotices chainId={props.chainId} history={list.data.history} canEdit={props.canEdit} />}
       <Tabs value={props.filter} onValueChange={(v) => props.onFilter(v as ConversationFilter)} className="px-3 pt-2">
         <TabsList variant="line">
           {FILTERS.map((f) => (
@@ -243,7 +308,9 @@ function ConversationPane({ chainId, id, onBack }: { chainId: string; id: string
   }, [unread, id]);
 
   const count = detail.data?.messages.length;
-  useEffect(() => bottom.current?.scrollIntoView({ block: "end" }), [count]);
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ block: "end" });
+  }, [count]);
 
   const send = useMutation({
     mutationFn: async (v: { text: string; clientId: string; private: boolean }) =>
@@ -282,7 +349,7 @@ function ConversationPane({ chainId, id, onBack }: { chainId: string; id: string
   const canPrivate = isComment && ["facebook", "instagram"].includes(c.platform) && !d.private_replied;
   const submit = (asPrivate: boolean) => {
     const t = text.trim();
-    if (t && !send.isPending) send.mutate({ text: t, clientId: crypto.randomUUID(), private: asPrivate });
+    if (t && !send.isPending) send.mutate({ text: t, clientId: newUuid(), private: asPrivate });
   };
 
   return (

@@ -251,7 +251,9 @@ function TestChat({ chainId, agent: a }: { chainId: string; agent: Agent }) {
   const [items, setItems] = useState<ChatItem[]>([]);
   const [message, setMessage] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
-  useEffect(() => bottom.current?.scrollIntoView({ block: "nearest" }), [items]);
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ block: "nearest" });
+  }, [items]);
 
   const send = useMutation({
     mutationFn: async (text: string) => {

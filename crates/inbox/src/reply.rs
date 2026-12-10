@@ -249,7 +249,7 @@ pub(crate) async fn run_agent(
     let mut rows: Vec<(String, Option<String>, bool)> = sqlx::query_as(
         "SELECT direction, text, attachments <> '[]'::jsonb FROM conversation_messages
          WHERE chain_id = $1 AND conversation_id = $2 AND status IN ('received', 'sending', 'sent')
-         ORDER BY id DESC LIMIT $3",
+         ORDER BY created_at DESC, id DESC LIMIT $3",
     )
     .bind(chain_id)
     .bind(conv)

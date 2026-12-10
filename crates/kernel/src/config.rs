@@ -40,8 +40,14 @@ pub struct Config {
 
 impl Config {
     pub fn from_env() -> anyhow::Result<Self> {
-        // Thiếu file .env không phải lỗi: production đặt biến môi trường trực tiếp.
-        let _ = dotenvy::dotenv();
+        // Thiếu file .env không phải lỗi: production đặt biến môi trường trực tiếp. Nhưng .env sai cú pháp
+        // thì phải dừng: dotenvy gặp dòng lỗi là bỏ luôn mọi dòng sau (vd `MAIL_FROM=Tên <a@b>` không có
+        // ngoặc → mất TOKEN_ENCRYPTION_KEYS ở dưới mà không báo gì).
+        if let Err(e) = dotenvy::dotenv()
+            && !e.not_found()
+        {
+            bail!("đọc .env lỗi: {e} (giá trị có khoảng trắng / ký tự đặc biệt thì đặt trong ngoặc '…')");
+        }
         Self::from_lookup(|key| env::var(key).ok())
     }
 

@@ -6,6 +6,7 @@ export type ConversationView = components["schemas"]["ConversationView"];
 export type ConversationDetail = components["schemas"]["ConversationDetail"];
 export type MessageView = components["schemas"]["ConversationMessage"];
 export type InboxAgentsPage = components["schemas"]["InboxAgentsPage"];
+export type InboxHistoryView = components["schemas"]["HistoryView"];
 export type ConversationFilter = "open" | "attention" | "done" | "all";
 
 export const conversationsKey = (chainId: string) => ["chains", chainId, "conversations"] as const;

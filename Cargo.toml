@@ -13,6 +13,7 @@ crewmate-identity = { path = "crates/identity" }
 crewmate-org = { path = "crates/org" }
 crewmate-apps = { path = "crates/apps" }
 crewmate-commerce = { path = "crates/commerce" }
+crewmate-inventory = { path = "crates/inventory" }
 crewmate-knowledge = { path = "crates/knowledge" }
 crewmate-ai = { path = "crates/ai" }
 crewmate-admin = { path = "crates/admin" }

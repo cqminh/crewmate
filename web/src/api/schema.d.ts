@@ -1141,6 +1141,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chains/{chain_id}/haravan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trạng thái kết nối Haravan + kho Haravan ↔ chi nhánh. */
+        get: operations["haravan_get"];
+        /**
+         * Kết nối / đổi token Haravan (chỉ chủ doanh nghiệp, cần xác nhận lại mật khẩu). Kiểm token bằng chính các
+         *     lời gọi sẽ dùng (shop, kho, sản phẩm, tồn kho); sai → 400 `invalid_token`, không lưu. Xong → đồng bộ ngay.
+         *     Đổi sang shop Haravan khác → bỏ liên kết cũ (sản phẩm cũ thành tự quản lý).
+         */
+        put: operations["haravan_connect"];
+        post?: never;
+        /**
+         * Gỡ kết nối Haravan (chỉ chủ doanh nghiệp, cần xác nhận lại mật khẩu). Sản phẩm + tồn kho giữ nguyên,
+         *     thành tự quản lý trong Crewmate.
+         */
+        delete: operations["haravan_disconnect"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/haravan/locations/{location_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Gắn kho Haravan ↔ chi nhánh (chỉ chủ doanh nghiệp). 1 chi nhánh chỉ gắn 1 kho (409 `branch_taken`).
+         *     Gắn xong → đồng bộ ngay để lấy tồn của kho đó.
+         */
+        put: operations["haravan_map_location"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/haravan/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Đồng bộ ngay (quyền Kho mức sửa). Chạy nền; đang chạy thì thôi. */
+        post: operations["haravan_sync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chains/{chain_id}/inbox/agents": {
         parameters: {
             query?: never;
@@ -1186,6 +1249,77 @@ export interface paths {
         put?: never;
         /** Lấy lại tin cũ của 1 kênh (khi lần trước lỗi, hoặc muốn lấy thêm phần còn thiếu). */
         post: operations["inbox_history_retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/inventory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tồn kho các phiên bản đang bán × chi nhánh được giao, theo tên sản phẩm, 50 / trang. */
+        get: operations["inventory_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/inventory/adjust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Điều chỉnh tồn thực tế 1 phiên bản ở 1 chi nhánh. Chi nhánh đã gắn kho Haravan + phiên bản đồng bộ từ
+         *     Haravan → ghi lên Haravan trước (đọc lại tồn trên Haravan, gửi chênh lệch), Haravan nhận mới ghi ở mình.
+         */
+        post: operations["inventory_adjust"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/inventory/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 200 dòng lịch sử nhập / xuất gần nhất ở các chi nhánh được giao. */
+        get: operations["inventory_moves"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/inventory/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Bật / tắt theo dõi tồn, đặt ngưỡng báo sắp hết. */
+        put: operations["inventory_settings"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1453,6 +1587,62 @@ export interface paths {
         post?: never;
         /** Huỷ bài hẹn giờ (chưa đăng). Bài đã đăng thì xoá trên mạng xã hội. */
         delete: operations["posts_cancel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách sản phẩm (kèm phiên bản), theo tên, 50 / trang. */
+        get: operations["products_list"];
+        put?: never;
+        /** Thêm sản phẩm + phiên bản. Gửi lại cùng `request_id` → trả sản phẩm đã tạo (không tạo trùng). */
+        post: operations["products_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/products/{product_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 1 sản phẩm kèm phiên bản. */
+        get: operations["products_get"];
+        /**
+         * Sửa sản phẩm (gửi đủ các trường + mọi phiên bản muốn giữ). Phiên bản cũ không gửi lên → ẩn.
+         *     Sản phẩm đồng bộ từ nguồn ngoài: chỉ sửa được nhóm, mô tả, đơn vị (đổi trường khác → 409 `managed_externally`).
+         */
+        put: operations["products_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chains/{chain_id}/products/{product_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ẩn / hiện sản phẩm (không xoá). Sản phẩm đồng bộ từ nguồn ngoài → 409 `managed_externally`. */
+        post: operations["products_set_status"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1885,6 +2075,32 @@ export interface components {
         AcceptedInvitation: {
             chain_id: components["schemas"]["ChainId"];
         };
+        AdjustInput: {
+            branch_id: components["schemas"]["BranchId"];
+            mode: components["schemas"]["AdjustMode"];
+            note?: string;
+            /** Format: int64 */
+            quantity: number;
+            reason: components["schemas"]["StockReason"];
+            /**
+             * Format: uuid
+             * @description Web sinh mỗi lần mở hộp điều chỉnh: gửi lại → không điều chỉnh 2 lần.
+             */
+            request_id: string;
+            variant_id: components["schemas"]["VariantId"];
+        };
+        /** @enum {string} */
+        AdjustMode: "set" | "delta";
+        AdjustResult: {
+            /**
+             * Format: int64
+             * @description Số đã cộng / trừ vào tồn thực tế.
+             */
+            delta: number;
+            /** @description Đã ghi lên Haravan. */
+            haravan: boolean;
+            level: components["schemas"]["LevelView"];
+        };
         AdminAuditEntry: {
             /** @description Vd `admin.user.lock`, `admin.ai.update`. */
             action: string;
@@ -2300,6 +2516,12 @@ export interface components {
             opening_hours?: components["schemas"]["DayHours"][] | null;
             phone?: string | null;
         };
+        BranchRef: {
+            /** @description Kho Haravan đã gắn (tồn ở chi nhánh này đồng bộ với Haravan). */
+            haravan_location?: string | null;
+            id: components["schemas"]["BranchId"];
+            name: string;
+        };
         /** @enum {string} */
         BranchStatus: "open" | "closed";
         BranchView: {
@@ -2686,6 +2908,43 @@ export interface components {
         ForgotInput: {
             email: string;
         };
+        HaravanConnectInput: {
+            /** @description Access token của private app (Haravan → Ứng dụng → Private app). */
+            token: components["schemas"]["SecretString"];
+        };
+        HaravanLocationView: {
+            branch_id?: components["schemas"]["BranchId"] | null;
+            /**
+             * Format: int64
+             * @description Id kho / địa điểm bên Haravan.
+             */
+            id: number;
+            is_primary: boolean;
+            name: string;
+        };
+        HaravanView: {
+            connected: boolean;
+            /** Format: date-time */
+            connected_at?: string | null;
+            locations: components["schemas"]["HaravanLocationView"][];
+            /** Format: date-time */
+            next_sync_at?: string | null;
+            /**
+             * Format: int64
+             * @description Số sản phẩm đang đồng bộ từ Haravan.
+             */
+            products: number;
+            shop_domain?: string | null;
+            shop_name?: string | null;
+            /** @description Lỗi lần đồng bộ gần nhất (giữ tới khi đồng bộ xong lần sau). */
+            sync_error?: string | null;
+            /** Format: date-time */
+            synced_at?: string | null;
+            /** @description Đang đồng bộ. */
+            syncing: boolean;
+            /** @description 4 ký tự cuối của token. */
+            token_hint?: string | null;
+        };
         Health: {
             /** @description `ok` khi server và Postgres đều chạy. */
             status: string;
@@ -2804,6 +3063,36 @@ export interface components {
          * @enum {string}
          */
         Level: "view" | "edit";
+        LevelView: {
+            /**
+             * Format: int32
+             * @description Có thể bán = tồn thực tế − đang giữ.
+             */
+            available: number;
+            branch_id: components["schemas"]["BranchId"];
+            /**
+             * Format: int32
+             * @description Đang giữ cho đơn.
+             */
+            committed: number;
+            /**
+             * Format: int32
+             * @description Đang về.
+             */
+            incoming: number;
+            /** @description Có thể bán ≤ ngưỡng (theo dõi tồn mới tính). */
+            low: boolean;
+            /**
+             * Format: int32
+             * @description Tồn thực tế.
+             */
+            on_hand: number;
+            /** Format: int32 */
+            reorder_point?: number | null;
+        };
+        LocationMapInput: {
+            branch_id?: components["schemas"]["BranchId"] | null;
+        };
         LoginInput: {
             email: string;
             password: components["schemas"]["SecretString"];
@@ -2883,6 +3172,30 @@ export interface components {
         };
         /** @enum {string} */
         MoveDirection: "up" | "down";
+        MoveView: {
+            branch_id: components["schemas"]["BranchId"];
+            branch_name: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int32 */
+            delta: number;
+            /** Format: uuid */
+            id: string;
+            /** @description Người / agent điều chỉnh; `None` = đồng bộ từ Haravan. */
+            member_name?: string | null;
+            note: string;
+            /** Format: int32 */
+            on_hand_after?: number | null;
+            product_name: string;
+            reason: components["schemas"]["StockReason"];
+            sku?: string | null;
+            /** @description `app` / `haravan`. */
+            source: string;
+            /** @description `done` / `pending` (đang / chưa rõ đã ghi lên Haravan) / `failed` (Haravan từ chối). */
+            status: string;
+            variant_id: components["schemas"]["VariantId"];
+            variant_name: string;
+        };
         /** @description Quyền của tôi trong chuỗi. */
         MyMembership: {
             /** @description Mọi chi nhánh (kể cả chi nhánh mở sau này). */
@@ -3040,6 +3353,54 @@ export interface components {
             /** Format: date-time */
             next_before?: string | null;
         };
+        /**
+         * Format: uuid
+         * @description Sản phẩm.
+         */
+        ProductId: string;
+        ProductInput: {
+            category?: string;
+            description?: string;
+            name: string;
+            /**
+             * Format: uuid
+             * @description Chỉ khi tạo: web sinh 1 lần mỗi lần mở form, gửi lại → trả sản phẩm đã tạo.
+             */
+            request_id?: string | null;
+            status?: components["schemas"]["ProductStatus"] | null;
+            unit?: string;
+            /** @description 1–100 phiên bản. Khi sửa: phiên bản cũ không gửi lên → ẩn (không xoá). */
+            variants: components["schemas"]["VariantInput"][];
+        };
+        /** @enum {string} */
+        ProductStatus: "active" | "hidden";
+        ProductView: {
+            category: string;
+            description: string;
+            id: components["schemas"]["ProductId"];
+            /** @description Nguồn quản lý bên ngoài (`haravan`…): tên, giá, mã, trạng thái chỉ sửa ở nguồn đó. */
+            managed_by?: string | null;
+            name: string;
+            status: components["schemas"]["ProductStatus"];
+            unit: string;
+            /** Format: date-time */
+            updated_at: string;
+            variants: components["schemas"]["VariantView"][];
+        };
+        ProductsPage: {
+            /** @description Các nhóm đang dùng (để gợi ý khi nhập). */
+            categories: string[];
+            items: components["schemas"]["ProductView"][];
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            page_size: number;
+            /**
+             * Format: int64
+             * @description Tổng số sản phẩm khớp bộ lọc.
+             */
+            total: number;
+        };
         /** @enum {string} */
         Provider: "ollama" | "openai" | "anthropic" | "gemini" | "openai_compatible";
         ReauthInput: {
@@ -3049,6 +3410,14 @@ export interface components {
             email: string;
             name: string;
             password: components["schemas"]["SecretString"];
+        };
+        ReorderInput: {
+            branch_id: components["schemas"]["BranchId"];
+            /**
+             * Format: int32
+             * @description Có thể bán ≤ số này → "sắp hết". `null` = không cảnh báo.
+             */
+            reorder_point?: number | null;
         };
         ReplyInput: {
             body: string;
@@ -3187,6 +3556,50 @@ export interface components {
          * @enum {string}
          */
         SourceKind: "customer_message" | "comment" | "review" | "schedule" | "test";
+        StatusInput: {
+            status: components["schemas"]["ProductStatus"];
+        };
+        StockPage: {
+            /** @description Chi nhánh đang xem (đang mở, trong phạm vi người xem). */
+            branches: components["schemas"]["BranchRef"][];
+            /** @description Doanh nghiệp đã kết nối Haravan. */
+            haravan_connected: boolean;
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            page_size: number;
+            rows: components["schemas"]["StockRow"][];
+            /** Format: int64 */
+            total: number;
+        };
+        /**
+         * @description Lý do thay đổi tồn (trùng danh sách lý do của Haravan + kiểm kê, đồng bộ).
+         * @enum {string}
+         */
+        StockReason: "newproduct" | "returned" | "productionofgoods" | "damaged" | "shrinkage" | "promotion" | "count" | "sync";
+        StockRow: {
+            /** @description Đồng bộ từ Haravan. */
+            haravan: boolean;
+            /** @description Theo thứ tự `StockPage.branches`. */
+            levels: components["schemas"]["LevelView"][];
+            /** Format: int64 */
+            price: number;
+            product_id: components["schemas"]["ProductId"];
+            product_name: string;
+            sku?: string | null;
+            /** @description `false` = không theo dõi tồn (bán không giới hạn). */
+            tracked: boolean;
+            unit: string;
+            variant_id: components["schemas"]["VariantId"];
+            /** @description Rỗng = phiên bản duy nhất. */
+            variant_name: string;
+        };
+        StockSettingsInput: {
+            reorder?: components["schemas"]["ReorderInput"] | null;
+            /** @description Theo dõi tồn kho (phiên bản đồng bộ từ Haravan: do Haravan quyết định → 409). */
+            tracked?: boolean | null;
+            variant_id: components["schemas"]["VariantId"];
+        };
         /** @enum {string} */
         SystemRole: "user" | "admin";
         TemplateView: {
@@ -3333,6 +3746,31 @@ export interface components {
             id: components["schemas"]["UserId"];
             name: string;
             system_role: components["schemas"]["SystemRole"];
+        };
+        /**
+         * Format: uuid
+         * @description Phiên bản của sản phẩm (size, màu…): đơn vị có mã SKU, giá, tồn kho.
+         */
+        VariantId: string;
+        VariantInput: {
+            id?: components["schemas"]["VariantId"] | null;
+            name?: string;
+            /** Format: int64 */
+            price: number;
+            sku?: string | null;
+            status?: components["schemas"]["ProductStatus"] | null;
+        };
+        VariantView: {
+            id: components["schemas"]["VariantId"];
+            /** @description "Đỏ / M"…; rỗng = phiên bản duy nhất. */
+            name: string;
+            /**
+             * Format: int64
+             * @description Đồng.
+             */
+            price: number;
+            sku?: string | null;
+            status: components["schemas"]["ProductStatus"];
         };
         VerifyInput: {
             /** @description Mã 6 số trong email. */
@@ -7053,6 +7491,286 @@ export interface operations {
             };
         };
     };
+    haravan_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HaravanView"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    haravan_connect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HaravanConnectInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HaravanView"];
+                };
+            };
+            /** @description `invalid_token` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `owner_only` / `reauth_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `haravan_unreachable` */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `encryption_unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    haravan_disconnect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HaravanView"];
+                };
+            };
+            /** @description `owner_only` / `reauth_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    haravan_map_location: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                location_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationMapInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HaravanView"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `branch_taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    haravan_sync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HaravanView"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     inbox_agents: {
         parameters: {
             query?: never;
@@ -7179,6 +7897,265 @@ export interface operations {
             };
             /** @description `history_running` */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    inventory_list: {
+        parameters: {
+            query?: {
+                /** @description Chỉ 1 chi nhánh; bỏ trống = mọi chi nhánh được giao. */
+                branch_id?: components["schemas"]["BranchId"];
+                /** @description Tên sản phẩm / phiên bản / mã SKU (không cần dấu). */
+                q?: string;
+                /** @description `all` (mặc định) / `low` (sắp hết) / `out` (hết hàng) / `untracked` (không theo dõi tồn). */
+                filter?: string;
+                /** @description Từ 1. */
+                page?: number;
+            };
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    inventory_adjust: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdjustInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustResult"];
+                };
+            };
+            /** @description `invalid_input` / `haravan_rejected` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `forbidden` / `forbidden_branch` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `not_tracked` / `adjust_pending` / `adjust_failed` / `haravan_token_invalid` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `haravan_unreachable` */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    inventory_moves: {
+        parameters: {
+            query?: {
+                variant_id?: components["schemas"]["VariantId"];
+                branch_id?: components["schemas"]["BranchId"];
+            };
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveView"][];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    inventory_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockSettingsInput"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `managed_externally` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8494,6 +9471,315 @@ export interface operations {
             };
             /** @description `zernio_unreachable` */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    products_list: {
+        parameters: {
+            query?: {
+                /** @description Tìm theo tên, mã SKU, nhóm (không cần dấu). */
+                q?: string;
+                /** @description `active` (mặc định) / `hidden` / `all`. */
+                status?: string;
+                /** @description Chỉ sản phẩm quản lý từ nguồn này (`haravan`) hoặc `local` = tự nhập. */
+                source?: string;
+                /** @description Từ 1. */
+                page?: number;
+            };
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductsPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    products_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductInput"];
+            };
+        };
+        responses: {
+            /** @description Đã tạo trước đó (cùng `request_id`) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `sku_taken` / `too_many` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    products_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                product_id: components["schemas"]["ProductId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    products_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                product_id: components["schemas"]["ProductId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `sku_taken` / `managed_externally` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    products_set_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chain_id: components["schemas"]["ChainId"];
+                product_id: components["schemas"]["ProductId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `managed_externally` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            423: {
                 headers: {
                     [name: string]: unknown;
                 };

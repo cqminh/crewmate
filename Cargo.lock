@@ -437,7 +437,18 @@ dependencies = [
 name = "crewmate-commerce"
 version = "0.1.0"
 dependencies = [
+ "axum",
+ "chrono",
  "crewmate-apps",
+ "crewmate-audit",
+ "crewmate-identity",
+ "crewmate-kernel",
+ "crewmate-org",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "utoipa",
+ "uuid",
 ]
 
 [[package]]
@@ -473,6 +484,29 @@ dependencies = [
  "crewmate-identity",
  "crewmate-kernel",
  "crewmate-org",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "utoipa",
+ "uuid",
+]
+
+[[package]]
+name = "crewmate-inventory"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "chrono",
+ "crewmate-apps",
+ "crewmate-audit",
+ "crewmate-commerce",
+ "crewmate-identity",
+ "crewmate-kernel",
+ "crewmate-org",
+ "reqwest",
  "serde",
  "serde_json",
  "sqlx",
@@ -580,6 +614,7 @@ dependencies = [
  "crewmate-commerce",
  "crewmate-identity",
  "crewmate-inbox",
+ "crewmate-inventory",
  "crewmate-kernel",
  "crewmate-knowledge",
  "crewmate-org",

@@ -36,6 +36,8 @@ pub struct Config {
     pub cipher: Option<Arc<Cipher>>,
     /// Địa chỉ API Zernio (kết nối mạng xã hội). Mặc định `https://zernio.com/api/v1`.
     pub zernio_base_url: String,
+    /// Địa chỉ API Haravan (test đổi sang Haravan giả).
+    pub haravan_base_url: String,
 }
 
 impl Config {
@@ -46,7 +48,9 @@ impl Config {
         if let Err(e) = dotenvy::dotenv()
             && !e.not_found()
         {
-            bail!("đọc .env lỗi: {e} (giá trị có khoảng trắng / ký tự đặc biệt thì đặt trong ngoặc '…')");
+            bail!(
+                "đọc .env lỗi: {e} (giá trị có khoảng trắng / ký tự đặc biệt thì đặt trong ngoặc '…')"
+            );
         }
         Self::from_lookup(|key| env::var(key).ok())
     }
@@ -90,6 +94,10 @@ impl Config {
             .unwrap_or_else(|| "https://zernio.com/api/v1".into())
             .trim_end_matches('/')
             .to_owned();
+        let haravan_base_url = get("HARAVAN_BASE_URL")
+            .unwrap_or_else(|| "https://apis.haravan.com".into())
+            .trim_end_matches('/')
+            .to_owned();
         if let Some(code) = &dev_email_code
             && !(code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit()))
         {
@@ -130,6 +138,7 @@ impl Config {
             trust_proxy,
             cipher,
             zernio_base_url,
+            haravan_base_url,
         })
     }
 

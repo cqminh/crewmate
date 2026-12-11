@@ -4956,6 +4956,367 @@
         }
       }
     },
+    "/api/chains/{chain_id}/haravan": {
+      "get": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "Trạng thái kết nối Haravan + kho Haravan ↔ chi nhánh.",
+        "operationId": "haravan_get",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HaravanView"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "Kết nối / đổi token Haravan (chỉ chủ doanh nghiệp, cần xác nhận lại mật khẩu). Kiểm token bằng chính các\nlời gọi sẽ dùng (shop, kho, sản phẩm, tồn kho); sai → 400 `invalid_token`, không lưu. Xong → đồng bộ ngay.\nĐổi sang shop Haravan khác → bỏ liên kết cũ (sản phẩm cũ thành tự quản lý).",
+        "operationId": "haravan_connect",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HaravanConnectInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HaravanView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_token`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`owner_only` / `reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`haravan_unreachable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`encryption_unavailable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "Gỡ kết nối Haravan (chỉ chủ doanh nghiệp, cần xác nhận lại mật khẩu). Sản phẩm + tồn kho giữ nguyên,\nthành tự quản lý trong Crewmate.",
+        "operationId": "haravan_disconnect",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HaravanView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`owner_only` / `reauth_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/haravan/locations/{location_id}": {
+      "put": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "Gắn kho Haravan ↔ chi nhánh (chỉ chủ doanh nghiệp). 1 chi nhánh chỉ gắn 1 kho (409 `branch_taken`).\nGắn xong → đồng bộ ngay để lấy tồn của kho đó.",
+        "operationId": "haravan_map_location",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "location_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocationMapInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HaravanView"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`branch_taken`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/haravan/sync": {
+      "post": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "Đồng bộ ngay (quyền Kho mức sửa). Chạy nền; đang chạy thì thôi.",
+        "operationId": "haravan_sync",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HaravanView"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/chains/{chain_id}/inbox/agents": {
       "get": {
         "tags": [
@@ -5138,6 +5499,370 @@
           },
           "409": {
             "description": "`history_running`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/inventory": {
+      "get": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "Tồn kho các phiên bản đang bán × chi nhánh được giao, theo tên sản phẩm, 50 / trang.",
+        "operationId": "inventory_list",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "branch_id",
+            "in": "query",
+            "description": "Chỉ 1 chi nhánh; bỏ trống = mọi chi nhánh được giao.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/BranchId"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Tên sản phẩm / phiên bản / mã SKU (không cần dấu).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "description": "`all` (mặc định) / `low` (sắp hết) / `out` (hết hàng) / `untracked` (không theo dõi tồn).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Từ 1.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/inventory/adjust": {
+      "post": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "Điều chỉnh tồn thực tế 1 phiên bản ở 1 chi nhánh. Chi nhánh đã gắn kho Haravan + phiên bản đồng bộ từ\nHaravan → ghi lên Haravan trước (đọc lại tồn trên Haravan, gửi chênh lệch), Haravan nhận mới ghi ở mình.",
+        "operationId": "inventory_adjust",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdjustResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_input` / `haravan_rejected`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden` / `forbidden_branch`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`not_tracked` / `adjust_pending` / `adjust_failed` / `haravan_token_invalid`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`haravan_unreachable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/inventory/moves": {
+      "get": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "200 dòng lịch sử nhập / xuất gần nhất ở các chi nhánh được giao.",
+        "operationId": "inventory_moves",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "variant_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/VariantId"
+            }
+          },
+          {
+            "name": "branch_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/BranchId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MoveView"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/inventory/settings": {
+      "put": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "Bật / tắt theo dõi tồn, đặt ngưỡng báo sắp hết.",
+        "operationId": "inventory_settings",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockSettingsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`managed_externally`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
             "content": {
               "application/json": {
                 "schema": {
@@ -6917,6 +7642,445 @@
         }
       }
     },
+    "/api/chains/{chain_id}/products": {
+      "get": {
+        "tags": [
+          "products"
+        ],
+        "summary": "Danh sách sản phẩm (kèm phiên bản), theo tên, 50 / trang.",
+        "operationId": "products_list",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Tìm theo tên, mã SKU, nhóm (không cần dấu).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "`active` (mặc định) / `hidden` / `all`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "description": "Chỉ sản phẩm quản lý từ nguồn này (`haravan`) hoặc `local` = tự nhập.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Từ 1.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductsPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "products"
+        ],
+        "summary": "Thêm sản phẩm + phiên bản. Gửi lại cùng `request_id` → trả sản phẩm đã tạo (không tạo trùng).",
+        "operationId": "products_create",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Đã tạo trước đó (cùng `request_id`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductView"
+                }
+              }
+            }
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductView"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`sku_taken` / `too_many`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/products/{product_id}": {
+      "get": {
+        "tags": [
+          "products"
+        ],
+        "summary": "1 sản phẩm kèm phiên bản.",
+        "operationId": "products_get",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProductId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductView"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "products"
+        ],
+        "summary": "Sửa sản phẩm (gửi đủ các trường + mọi phiên bản muốn giữ). Phiên bản cũ không gửi lên → ẩn.\nSản phẩm đồng bộ từ nguồn ngoài: chỉ sửa được nhóm, mô tả, đơn vị (đổi trường khác → 409 `managed_externally`).",
+        "operationId": "products_update",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProductId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductView"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`sku_taken` / `managed_externally`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chains/{chain_id}/products/{product_id}/status": {
+      "post": {
+        "tags": [
+          "products"
+        ],
+        "summary": "Ẩn / hiện sản phẩm (không xoá). Sản phẩm đồng bộ từ nguồn ngoài → 409 `managed_externally`.",
+        "operationId": "products_set_status",
+        "parameters": [
+          {
+            "name": "chain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChainId"
+            }
+          },
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProductId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatusInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductView"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`managed_externally`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/chains/{chain_id}/roles": {
       "get": {
         "tags": [
@@ -8564,6 +9728,72 @@
           }
         }
       },
+      "AdjustInput": {
+        "type": "object",
+        "required": [
+          "request_id",
+          "variant_id",
+          "branch_id",
+          "mode",
+          "quantity",
+          "reason"
+        ],
+        "properties": {
+          "branch_id": {
+            "$ref": "#/components/schemas/BranchId"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/AdjustMode"
+          },
+          "note": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/StockReason"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Web sinh mỗi lần mở hộp điều chỉnh: gửi lại → không điều chỉnh 2 lần."
+          },
+          "variant_id": {
+            "$ref": "#/components/schemas/VariantId"
+          }
+        }
+      },
+      "AdjustMode": {
+        "type": "string",
+        "enum": [
+          "set",
+          "delta"
+        ]
+      },
+      "AdjustResult": {
+        "type": "object",
+        "required": [
+          "level",
+          "delta",
+          "haravan"
+        ],
+        "properties": {
+          "delta": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Số đã cộng / trừ vào tồn thực tế."
+          },
+          "haravan": {
+            "type": "boolean",
+            "description": "Đã ghi lên Haravan."
+          },
+          "level": {
+            "$ref": "#/components/schemas/LevelView"
+          }
+        }
+      },
       "AdminAuditEntry": {
         "type": "object",
         "required": [
@@ -9847,6 +11077,28 @@
           }
         }
       },
+      "BranchRef": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "haravan_location": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Kho Haravan đã gắn (tồn ở chi nhánh này đồng bộ với Haravan)."
+          },
+          "id": {
+            "$ref": "#/components/schemas/BranchId"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "BranchStatus": {
         "type": "string",
         "enum": [
@@ -11017,6 +12269,126 @@
           }
         }
       },
+      "HaravanConnectInput": {
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "token": {
+            "$ref": "#/components/schemas/SecretString",
+            "description": "Access token của private app (Haravan → Ứng dụng → Private app)."
+          }
+        }
+      },
+      "HaravanLocationView": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "is_primary"
+        ],
+        "properties": {
+          "branch_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BranchId",
+                "description": "Chi nhánh đã gắn; `None` = chưa gắn (không đồng bộ tồn của kho này)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Id kho / địa điểm bên Haravan."
+          },
+          "is_primary": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "HaravanView": {
+        "type": "object",
+        "required": [
+          "connected",
+          "syncing",
+          "products",
+          "locations"
+        ],
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          },
+          "connected_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "locations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HaravanLocationView"
+            }
+          },
+          "next_sync_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "products": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Số sản phẩm đang đồng bộ từ Haravan."
+          },
+          "shop_domain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "shop_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sync_error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Lỗi lần đồng bộ gần nhất (giữ tới khi đồng bộ xong lần sau)."
+          },
+          "synced_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "syncing": {
+            "type": "boolean",
+            "description": "Đang đồng bộ."
+          },
+          "token_hint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "4 ký tự cuối của token."
+          }
+        }
+      },
       "Health": {
         "type": "object",
         "required": [
@@ -11369,6 +12741,69 @@
           "edit"
         ]
       },
+      "LevelView": {
+        "type": "object",
+        "required": [
+          "branch_id",
+          "on_hand",
+          "committed",
+          "incoming",
+          "available",
+          "low"
+        ],
+        "properties": {
+          "available": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Có thể bán = tồn thực tế − đang giữ."
+          },
+          "branch_id": {
+            "$ref": "#/components/schemas/BranchId"
+          },
+          "committed": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Đang giữ cho đơn."
+          },
+          "incoming": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Đang về."
+          },
+          "low": {
+            "type": "boolean",
+            "description": "Có thể bán ≤ ngưỡng (theo dõi tồn mới tính)."
+          },
+          "on_hand": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Tồn thực tế."
+          },
+          "reorder_point": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "LocationMapInput": {
+        "type": "object",
+        "properties": {
+          "branch_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BranchId",
+                "description": "Chi nhánh gắn với kho Haravan này; `null` = bỏ gắn."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "LoginInput": {
         "type": "object",
         "required": [
@@ -11621,6 +13056,86 @@
           "up",
           "down"
         ]
+      },
+      "MoveView": {
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "variant_id",
+          "product_name",
+          "variant_name",
+          "branch_id",
+          "branch_name",
+          "delta",
+          "reason",
+          "note",
+          "source",
+          "status"
+        ],
+        "properties": {
+          "branch_id": {
+            "$ref": "#/components/schemas/BranchId"
+          },
+          "branch_name": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "delta": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "member_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Người / agent điều chỉnh; `None` = đồng bộ từ Haravan."
+          },
+          "note": {
+            "type": "string"
+          },
+          "on_hand_after": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/StockReason"
+          },
+          "sku": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "description": "`app` / `haravan`."
+          },
+          "status": {
+            "type": "string",
+            "description": "`done` / `pending` (đang / chưa rõ đã ghi lên Haravan) / `failed` (Haravan từ chối)."
+          },
+          "variant_id": {
+            "$ref": "#/components/schemas/VariantId"
+          },
+          "variant_name": {
+            "type": "string"
+          }
+        }
       },
       "MyMembership": {
         "type": "object",
@@ -12142,6 +13657,153 @@
           }
         }
       },
+      "ProductId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "Sản phẩm."
+      },
+      "ProductInput": {
+        "type": "object",
+        "required": [
+          "name",
+          "variants"
+        ],
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Chỉ khi tạo: web sinh 1 lần mỗi lần mở form, gửi lại → trả sản phẩm đã tạo."
+          },
+          "status": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProductStatus",
+                "description": "Mặc định: đang bán."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit": {
+            "type": "string"
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VariantInput"
+            },
+            "description": "1–100 phiên bản. Khi sửa: phiên bản cũ không gửi lên → ẩn (không xoá)."
+          }
+        }
+      },
+      "ProductStatus": {
+        "type": "string",
+        "enum": [
+          "active",
+          "hidden"
+        ]
+      },
+      "ProductView": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "category",
+          "description",
+          "unit",
+          "status",
+          "variants",
+          "updated_at"
+        ],
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ProductId"
+          },
+          "managed_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Nguồn quản lý bên ngoài (`haravan`…): tên, giá, mã, trạng thái chỉ sửa ở nguồn đó."
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProductStatus"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VariantView"
+            }
+          }
+        }
+      },
+      "ProductsPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "categories"
+        ],
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Các nhóm đang dùng (để gợi ý khi nhập)."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductView"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Tổng số sản phẩm khớp bộ lọc."
+          }
+        }
+      },
       "Provider": {
         "type": "string",
         "enum": [
@@ -12179,6 +13841,25 @@
           },
           "password": {
             "$ref": "#/components/schemas/SecretString"
+          }
+        }
+      },
+      "ReorderInput": {
+        "type": "object",
+        "required": [
+          "branch_id"
+        ],
+        "properties": {
+          "branch_id": {
+            "$ref": "#/components/schemas/BranchId"
+          },
+          "reorder_point": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Có thể bán ≤ số này → \"sắp hết\". `null` = không cảnh báo."
           }
         }
       },
@@ -12595,6 +14276,159 @@
           "schedule",
           "test"
         ]
+      },
+      "StatusInput": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/ProductStatus"
+          }
+        }
+      },
+      "StockPage": {
+        "type": "object",
+        "required": [
+          "branches",
+          "rows",
+          "total",
+          "page",
+          "page_size",
+          "haravan_connected"
+        ],
+        "properties": {
+          "branches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BranchRef"
+            },
+            "description": "Chi nhánh đang xem (đang mở, trong phạm vi người xem)."
+          },
+          "haravan_connected": {
+            "type": "boolean",
+            "description": "Doanh nghiệp đã kết nối Haravan."
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockRow"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "StockReason": {
+        "type": "string",
+        "description": "Lý do thay đổi tồn (trùng danh sách lý do của Haravan + kiểm kê, đồng bộ).",
+        "enum": [
+          "newproduct",
+          "returned",
+          "productionofgoods",
+          "damaged",
+          "shrinkage",
+          "promotion",
+          "count",
+          "sync"
+        ]
+      },
+      "StockRow": {
+        "type": "object",
+        "required": [
+          "variant_id",
+          "product_id",
+          "product_name",
+          "variant_name",
+          "unit",
+          "price",
+          "tracked",
+          "haravan",
+          "levels"
+        ],
+        "properties": {
+          "haravan": {
+            "type": "boolean",
+            "description": "Đồng bộ từ Haravan."
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LevelView"
+            },
+            "description": "Theo thứ tự `StockPage.branches`."
+          },
+          "price": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "product_id": {
+            "$ref": "#/components/schemas/ProductId"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "sku": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tracked": {
+            "type": "boolean",
+            "description": "`false` = không theo dõi tồn (bán không giới hạn)."
+          },
+          "unit": {
+            "type": "string"
+          },
+          "variant_id": {
+            "$ref": "#/components/schemas/VariantId"
+          },
+          "variant_name": {
+            "type": "string",
+            "description": "Rỗng = phiên bản duy nhất."
+          }
+        }
+      },
+      "StockSettingsInput": {
+        "type": "object",
+        "required": [
+          "variant_id"
+        ],
+        "properties": {
+          "reorder": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReorderInput",
+                "description": "Ngưỡng báo sắp hết ở 1 chi nhánh."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tracked": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Theo dõi tồn kho (phiên bản đồng bộ từ Haravan: do Haravan quyết định → 409)."
+          },
+          "variant_id": {
+            "$ref": "#/components/schemas/VariantId"
+          }
+        }
       },
       "SystemRole": {
         "type": "string",
@@ -13108,6 +14942,86 @@
           }
         }
       },
+      "VariantId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "Phiên bản của sản phẩm (size, màu…): đơn vị có mã SKU, giá, tồn kho."
+      },
+      "VariantInput": {
+        "type": "object",
+        "required": [
+          "price"
+        ],
+        "properties": {
+          "id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VariantId",
+                "description": "Phiên bản đã có (sửa); bỏ trống = thêm mới."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "price": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sku": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProductStatus",
+                "description": "Mặc định: đang bán."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "VariantView": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "price",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/VariantId"
+          },
+          "name": {
+            "type": "string",
+            "description": "\"Đỏ / M\"…; rỗng = phiên bản duy nhất."
+          },
+          "price": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Đồng."
+          },
+          "sku": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProductStatus"
+          }
+        }
+      },
       "VerifyInput": {
         "type": "object",
         "required": [
@@ -13256,6 +15170,14 @@
     {
       "name": "posts",
       "description": "Đăng bài lên mạng xã hội"
+    },
+    {
+      "name": "products",
+      "description": "Sản phẩm + phiên bản"
+    },
+    {
+      "name": "inventory",
+      "description": "Kho: tồn kho theo chi nhánh, lịch sử, Haravan"
     },
     {
       "name": "admin",

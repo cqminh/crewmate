@@ -16,6 +16,7 @@ crewmate-channels.workspace = true
 crewmate-commerce.workspace = true
 crewmate-identity.workspace = true
 crewmate-inbox.workspace = true
+crewmate-inventory.workspace = true
 crewmate-kernel.workspace = true
 crewmate-knowledge.workspace = true
 crewmate-org.workspace = true

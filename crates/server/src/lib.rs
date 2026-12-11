@@ -14,8 +14,10 @@ use crewmate_agents::Agents;
 use crewmate_ai::Ai;
 use crewmate_apps::Catalog;
 use crewmate_channels::Channels;
+use crewmate_commerce::Commerce;
 use crewmate_identity::{Access, ApiRouter, Identity, RouteInfo, resolve_principal};
 use crewmate_inbox::Inbox;
+use crewmate_inventory::Inventory;
 use crewmate_kernel::{
     ApiError, ApiResult, Config, db, error::ErrorBody, events::Bus, http::ClientInfo,
 };
@@ -52,6 +54,8 @@ pub struct AppState {
     pub channels: Channels,
     pub inbox: Inbox,
     pub posts: Posts,
+    pub commerce: Commerce,
+    pub inventory: Inventory,
 }
 
 /// Mọi app + ngách của hệ thống. Thêm app = 1 dòng ở đây. Danh mục sai (thiếu app phụ thuộc,
@@ -72,6 +76,7 @@ pub fn catalog_with(extra: Vec<Arc<dyn crewmate_apps::App>>) -> Catalog {
         crewmate_posts::apps(),
         crewmate_org::core_apps::trailing_apps(),
         crewmate_commerce::apps(),
+        crewmate_inventory::apps(),
         extra,
     ]
     .concat();
@@ -113,6 +118,8 @@ impl AppState {
             agents,
             threads,
             knowledge: Knowledge::new(db.clone()),
+            commerce: Commerce::new(db.clone()),
+            inventory: Inventory::new(db.clone(), &config),
             channels,
             ai,
             db,
@@ -146,6 +153,18 @@ impl FromRef<AppState> for Inbox {
 impl FromRef<AppState> for Posts {
     fn from_ref(state: &AppState) -> Self {
         state.posts.clone()
+    }
+}
+
+impl FromRef<AppState> for Commerce {
+    fn from_ref(state: &AppState) -> Self {
+        state.commerce.clone()
+    }
+}
+
+impl FromRef<AppState> for Inventory {
+    fn from_ref(state: &AppState) -> Self {
+        state.inventory.clone()
     }
 }
 
@@ -192,7 +211,7 @@ impl FromRef<AppState> for Org {
 }
 
 /// Migration của mọi crate, theo thứ tự phụ thuộc.
-pub fn migrators() -> [&'static Migrator; 11] {
+pub fn migrators() -> [&'static Migrator; 13] {
     [
         &db::MIGRATOR,
         &crewmate_audit::MIGRATOR,
@@ -205,6 +224,8 @@ pub fn migrators() -> [&'static Migrator; 11] {
         &crewmate_channels::MIGRATOR,
         &crewmate_inbox::MIGRATOR,
         &crewmate_posts::MIGRATOR,
+        &crewmate_commerce::MIGRATOR,
+        &crewmate_inventory::MIGRATOR,
     ]
 }
 
@@ -233,6 +254,8 @@ pub fn openapi_parts() -> Vec<utoipa::openapi::OpenApi> {
         crewmate_channels::ApiDoc::openapi(),
         crewmate_inbox::ApiDoc::openapi(),
         crewmate_posts::ApiDoc::openapi(),
+        crewmate_commerce::ApiDoc::openapi(),
+        crewmate_inventory::ApiDoc::openapi(),
         crewmate_admin::ApiDoc::openapi(),
     ]
 }
@@ -267,6 +290,8 @@ fn api_routes() -> ApiRouter<AppState> {
         .merge(crewmate_channels::routes())
         .merge(crewmate_inbox::routes())
         .merge(crewmate_posts::routes())
+        .merge(crewmate_commerce::routes())
+        .merge(crewmate_inventory::routes())
         .merge(crewmate_admin::routes())
 }
 

@@ -26,6 +26,7 @@ import {
   Store,
   UserCog,
   Users,
+  Warehouse,
   type LucideIcon,
   Megaphone,
   MessagesSquare,
@@ -93,6 +94,8 @@ const PAGES = {
   channels: "/c/$chainId/channels",
   conversations: "/c/$chainId/conversations",
   posts: "/c/$chainId/posts",
+  products: "/c/$chainId/products",
+  inventory: "/c/$chainId/inventory",
 } as const;
 
 /** Menu nằm trong mục mẹ "Mạng xã hội" (ngay dưới Hộp thư nội bộ), theo thứ tự này. */
@@ -122,6 +125,7 @@ const ICONS: Record<string, LucideIcon> = {
   settings: Settings,
   products: Package,
   orders: ShoppingCart,
+  inventory: Warehouse,
 };
 
 function chainNav(chain: ChainDetail, unread: number): NavGroup[] {

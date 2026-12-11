@@ -38,8 +38,10 @@ import { Route as AppCChainIdBranchesRouteImport } from './routes/_app/c/$chainI
 import { Route as AppCChainIdChannelsRouteImport } from './routes/_app/c/$chainId/channels'
 import { Route as AppCChainIdConversationsRouteImport } from './routes/_app/c/$chainId/conversations'
 import { Route as AppCChainIdInboxRouteImport } from './routes/_app/c/$chainId/inbox'
+import { Route as AppCChainIdInventoryRouteImport } from './routes/_app/c/$chainId/inventory'
 import { Route as AppCChainIdKnowledgeRouteImport } from './routes/_app/c/$chainId/knowledge'
 import { Route as AppCChainIdPostsRouteImport } from './routes/_app/c/$chainId/posts'
+import { Route as AppCChainIdProductsRouteImport } from './routes/_app/c/$chainId/products'
 import { Route as AppCChainIdSettingsRouteImport } from './routes/_app/c/$chainId/settings'
 import { Route as AppCChainIdTeamRouteImport } from './routes/_app/c/$chainId/team'
 import { Route as AppCChainIdAgentsIndexRouteImport } from './routes/_app/c/$chainId/agents.index'
@@ -191,6 +193,11 @@ const AppCChainIdInboxRoute = AppCChainIdInboxRouteImport.update({
   path: '/inbox',
   getParentRoute: () => AppCChainIdRoute,
 } as any)
+const AppCChainIdInventoryRoute = AppCChainIdInventoryRouteImport.update({
+  id: '/inventory',
+  path: '/inventory',
+  getParentRoute: () => AppCChainIdRoute,
+} as any)
 const AppCChainIdKnowledgeRoute = AppCChainIdKnowledgeRouteImport.update({
   id: '/knowledge',
   path: '/knowledge',
@@ -199,6 +206,11 @@ const AppCChainIdKnowledgeRoute = AppCChainIdKnowledgeRouteImport.update({
 const AppCChainIdPostsRoute = AppCChainIdPostsRouteImport.update({
   id: '/posts',
   path: '/posts',
+  getParentRoute: () => AppCChainIdRoute,
+} as any)
+const AppCChainIdProductsRoute = AppCChainIdProductsRouteImport.update({
+  id: '/products',
+  path: '/products',
   getParentRoute: () => AppCChainIdRoute,
 } as any)
 const AppCChainIdSettingsRoute = AppCChainIdSettingsRouteImport.update({
@@ -255,8 +267,10 @@ export interface FileRoutesByFullPath {
   '/c/$chainId/channels': typeof AppCChainIdChannelsRoute
   '/c/$chainId/conversations': typeof AppCChainIdConversationsRoute
   '/c/$chainId/inbox': typeof AppCChainIdInboxRoute
+  '/c/$chainId/inventory': typeof AppCChainIdInventoryRoute
   '/c/$chainId/knowledge': typeof AppCChainIdKnowledgeRoute
   '/c/$chainId/posts': typeof AppCChainIdPostsRoute
+  '/c/$chainId/products': typeof AppCChainIdProductsRoute
   '/c/$chainId/settings': typeof AppCChainIdSettingsRoute
   '/c/$chainId/team': typeof AppCChainIdTeamRoute
   '/admin/ai/': typeof AppAdminAiIndexRoute
@@ -289,8 +303,10 @@ export interface FileRoutesByTo {
   '/c/$chainId/channels': typeof AppCChainIdChannelsRoute
   '/c/$chainId/conversations': typeof AppCChainIdConversationsRoute
   '/c/$chainId/inbox': typeof AppCChainIdInboxRoute
+  '/c/$chainId/inventory': typeof AppCChainIdInventoryRoute
   '/c/$chainId/knowledge': typeof AppCChainIdKnowledgeRoute
   '/c/$chainId/posts': typeof AppCChainIdPostsRoute
+  '/c/$chainId/products': typeof AppCChainIdProductsRoute
   '/c/$chainId/settings': typeof AppCChainIdSettingsRoute
   '/c/$chainId/team': typeof AppCChainIdTeamRoute
   '/admin/ai': typeof AppAdminAiIndexRoute
@@ -328,8 +344,10 @@ export interface FileRoutesById {
   '/_app/c/$chainId/channels': typeof AppCChainIdChannelsRoute
   '/_app/c/$chainId/conversations': typeof AppCChainIdConversationsRoute
   '/_app/c/$chainId/inbox': typeof AppCChainIdInboxRoute
+  '/_app/c/$chainId/inventory': typeof AppCChainIdInventoryRoute
   '/_app/c/$chainId/knowledge': typeof AppCChainIdKnowledgeRoute
   '/_app/c/$chainId/posts': typeof AppCChainIdPostsRoute
+  '/_app/c/$chainId/products': typeof AppCChainIdProductsRoute
   '/_app/c/$chainId/settings': typeof AppCChainIdSettingsRoute
   '/_app/c/$chainId/team': typeof AppCChainIdTeamRoute
   '/_app/admin/ai/': typeof AppAdminAiIndexRoute
@@ -367,8 +385,10 @@ export interface FileRouteTypes {
     | '/c/$chainId/channels'
     | '/c/$chainId/conversations'
     | '/c/$chainId/inbox'
+    | '/c/$chainId/inventory'
     | '/c/$chainId/knowledge'
     | '/c/$chainId/posts'
+    | '/c/$chainId/products'
     | '/c/$chainId/settings'
     | '/c/$chainId/team'
     | '/admin/ai/'
@@ -401,8 +421,10 @@ export interface FileRouteTypes {
     | '/c/$chainId/channels'
     | '/c/$chainId/conversations'
     | '/c/$chainId/inbox'
+    | '/c/$chainId/inventory'
     | '/c/$chainId/knowledge'
     | '/c/$chainId/posts'
+    | '/c/$chainId/products'
     | '/c/$chainId/settings'
     | '/c/$chainId/team'
     | '/admin/ai'
@@ -439,8 +461,10 @@ export interface FileRouteTypes {
     | '/_app/c/$chainId/channels'
     | '/_app/c/$chainId/conversations'
     | '/_app/c/$chainId/inbox'
+    | '/_app/c/$chainId/inventory'
     | '/_app/c/$chainId/knowledge'
     | '/_app/c/$chainId/posts'
+    | '/_app/c/$chainId/products'
     | '/_app/c/$chainId/settings'
     | '/_app/c/$chainId/team'
     | '/_app/admin/ai/'
@@ -665,6 +689,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCChainIdInboxRouteImport
       parentRoute: typeof AppCChainIdRoute
     }
+    '/_app/c/$chainId/inventory': {
+      id: '/_app/c/$chainId/inventory'
+      path: '/inventory'
+      fullPath: '/c/$chainId/inventory'
+      preLoaderRoute: typeof AppCChainIdInventoryRouteImport
+      parentRoute: typeof AppCChainIdRoute
+    }
     '/_app/c/$chainId/knowledge': {
       id: '/_app/c/$chainId/knowledge'
       path: '/knowledge'
@@ -677,6 +708,13 @@ declare module '@tanstack/react-router' {
       path: '/posts'
       fullPath: '/c/$chainId/posts'
       preLoaderRoute: typeof AppCChainIdPostsRouteImport
+      parentRoute: typeof AppCChainIdRoute
+    }
+    '/_app/c/$chainId/products': {
+      id: '/_app/c/$chainId/products'
+      path: '/products'
+      fullPath: '/c/$chainId/products'
+      preLoaderRoute: typeof AppCChainIdProductsRouteImport
       parentRoute: typeof AppCChainIdRoute
     }
     '/_app/c/$chainId/settings': {
@@ -763,8 +801,10 @@ interface AppCChainIdRouteChildren {
   AppCChainIdChannelsRoute: typeof AppCChainIdChannelsRoute
   AppCChainIdConversationsRoute: typeof AppCChainIdConversationsRoute
   AppCChainIdInboxRoute: typeof AppCChainIdInboxRoute
+  AppCChainIdInventoryRoute: typeof AppCChainIdInventoryRoute
   AppCChainIdKnowledgeRoute: typeof AppCChainIdKnowledgeRoute
   AppCChainIdPostsRoute: typeof AppCChainIdPostsRoute
+  AppCChainIdProductsRoute: typeof AppCChainIdProductsRoute
   AppCChainIdSettingsRoute: typeof AppCChainIdSettingsRoute
   AppCChainIdTeamRoute: typeof AppCChainIdTeamRoute
   AppCChainIdIndexRoute: typeof AppCChainIdIndexRoute
@@ -781,8 +821,10 @@ const AppCChainIdRouteChildren: AppCChainIdRouteChildren = {
   AppCChainIdChannelsRoute: AppCChainIdChannelsRoute,
   AppCChainIdConversationsRoute: AppCChainIdConversationsRoute,
   AppCChainIdInboxRoute: AppCChainIdInboxRoute,
+  AppCChainIdInventoryRoute: AppCChainIdInventoryRoute,
   AppCChainIdKnowledgeRoute: AppCChainIdKnowledgeRoute,
   AppCChainIdPostsRoute: AppCChainIdPostsRoute,
+  AppCChainIdProductsRoute: AppCChainIdProductsRoute,
   AppCChainIdSettingsRoute: AppCChainIdSettingsRoute,
   AppCChainIdTeamRoute: AppCChainIdTeamRoute,
   AppCChainIdIndexRoute: AppCChainIdIndexRoute,

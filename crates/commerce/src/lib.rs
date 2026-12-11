@@ -1,26 +1,58 @@
 //! App bán hàng: Sản phẩm, Đơn hàng + ngách Bán hàng / Tiệm hoa.
 //!
-//! Hiện mới khai báo app + ngách để luồng tạo chuỗi / Danh mục app chạy trọn; bảng, API, công cụ agent
-//! (port từ flowerstore-ai) thêm ở phần bán hàng.
+//! - **Sản phẩm** (`commerce.catalog`, menu `products`): sản phẩm + phiên bản (size, màu…), mỗi phiên bản
+//!   1 mã SKU + giá. Nguồn dữ liệu duy nhất để AI báo giá. Không xoá, chỉ ẩn. App khác mở rộng bảng
+//!   `product_variants` bằng bảng riêng nối 1-1 (vd Kho: `stock_items`). Sản phẩm có `managed_by`
+//!   (vd đồng bộ từ Haravan) → tên / giá / mã / trạng thái khoá trên web (409 `managed_externally`).
+//! - **Đơn hàng** (`commerce.orders`): mới có manifest.
+
+mod products;
 
 use std::sync::Arc;
 
+use axum::{
+    extract::FromRef,
+    routing::{get, post},
+};
 use crewmate_apps::{App, AppManifest, Category, Declared, Menu, Niche};
+use crewmate_identity::{Access, ApiRouter};
+use crewmate_kernel::define_id;
+use sqlx::{PgPool, migrate::Migrator};
+use utoipa::OpenApi;
+
+pub use products::{
+    ProductInput, ProductStatus, ProductView, ProductsPage, VariantInput, VariantView,
+    normalize_sku,
+};
+
+pub static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 
 pub const CATALOG: &str = "commerce.catalog";
 pub const ORDERS: &str = "commerce.orders";
+/// Menu phân quyền của Sản phẩm.
+pub const PRODUCTS_MENU: &str = "products";
+
+define_id!(
+    /// Sản phẩm.
+    ProductId
+);
+define_id!(
+    /// Phiên bản của sản phẩm (size, màu…): đơn vị có mã SKU, giá, tồn kho.
+    VariantId
+);
 
 static CATALOG_APP: AppManifest = AppManifest {
     id: CATALOG,
     name: "Sản phẩm",
-    summary: "Danh sách sản phẩm, giá, ảnh, tồn kho: nguồn dữ liệu duy nhất để AI báo giá.",
-    description_md: "Nhập sản phẩm (tay hoặc từ Excel), đặt giá, ảnh, tình trạng còn / hết.\n\n\
-        AI chỉ báo giá theo dữ liệu ở đây, không tự bịa giá. Sản phẩm không xoá, chỉ ẩn.",
+    summary: "Danh sách sản phẩm, phiên bản, giá: nguồn dữ liệu duy nhất để AI báo giá.",
+    description_md: "Nhập sản phẩm, mỗi sản phẩm có 1 hoặc nhiều phiên bản (size, màu…), mỗi phiên bản 1 mã + giá.\n\n\
+        AI chỉ báo giá theo dữ liệu ở đây, không tự bịa giá. Sản phẩm không xoá, chỉ ẩn.\n\n\
+        Muốn theo dõi tồn kho hoặc đồng bộ từ Haravan: cài thêm app **Kho**.",
     category: Category::Sales,
     core: false,
     depends_on: &[],
     menus: &[Menu {
-        key: "products",
+        key: PRODUCTS_MENU,
         label: "Sản phẩm",
         owner_only: false,
     }],
@@ -65,3 +97,52 @@ pub fn niches() -> Vec<Niche> {
         },
     ]
 }
+
+#[derive(Clone)]
+pub struct Commerce(Arc<PgPool>);
+
+impl Commerce {
+    pub fn new(db: PgPool) -> Self {
+        Self(Arc::new(db))
+    }
+
+    fn db(&self) -> &PgPool {
+        &self.0
+    }
+}
+
+pub fn routes<S>() -> ApiRouter<S>
+where
+    S: Clone + Send + Sync + 'static,
+    Commerce: FromRef<S>,
+{
+    ApiRouter::new()
+        .route(
+            "/chains/{chain_id}/products",
+            Access::Chain,
+            get(products::list).post(products::create),
+        )
+        .route(
+            "/chains/{chain_id}/products/{product_id}",
+            Access::Chain,
+            get(products::get_one).put(products::update),
+        )
+        .route(
+            "/chains/{chain_id}/products/{product_id}/status",
+            Access::Chain,
+            post(products::set_status),
+        )
+}
+
+#[derive(OpenApi)]
+#[openapi(
+    paths(
+        products::list,
+        products::create,
+        products::get_one,
+        products::update,
+        products::set_status,
+    ),
+    tags((name = "products", description = "Sản phẩm + phiên bản"))
+)]
+pub struct ApiDoc;
